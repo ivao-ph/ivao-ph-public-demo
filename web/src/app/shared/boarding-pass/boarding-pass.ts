@@ -37,11 +37,8 @@ export class BoardingPassComponent implements OnInit, OnDestroy {
   @Input() newTitle = false;
 
   cardTitle = '';
-  /**
-   * The barcode of the site's own address as this page was opened, so it is right in every environment. The bare
-   * address leads to Home and keeps the barcode short, so its bars stay wide enough to scan.
-   */
-  readonly homeBarcode = code128(document.baseURI);
+  /** The barcode of the public demo's address, so it is the same wherever the demo is opened. */
+  readonly homeBarcode = code128('https://ivao-ph.github.io/ivao-ph-public-demo/');
   readonly homeHref = inject(Location).prepareExternalUrl('/home');
   /** How the strip was cut off the card; null while the card is whole. */
   @HostBinding('attr.data-cut') cut: CutEffect | null = null;
