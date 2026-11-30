@@ -40,13 +40,16 @@ export const EVENT_IMAGE_RULES: UploadRules = {
   helperText: 'Recommended: 16:9 ratio (1920 x 1080 px), JPG, PNG or WebP, up to 2 MB',
 };
 
-/** A scenery's picture is small (kept in the database) and of any shape. The backend checks type and size again. */
+/**
+ * A scenery's picture is small (kept in the database) and of any shape. A larger one is reduced in the browser before it
+ * is uploaded (`shrink-image.ts`). The backend checks type and size again.
+ */
 export const SCENERY_IMAGE_RULES: UploadRules = {
   extensions: ['jpg', 'jpeg', 'png', 'webp'],
   maxBytes: 2 * 1024 * 1024,
   typeMessage: 'The scenery image must be a JPG, PNG or WebP file.',
   sizeMessage: 'The scenery image must be 2 MB or smaller.',
-  helperText: 'Optional. JPG, PNG or WebP, up to 2 MB (a 16:9 screenshot fits best)',
+  helperText: 'Optional. JPG, PNG or WebP (a 16:9 screenshot fits best). An image over 2 MB is reduced to fit.',
 };
 
 /** The picture must be at least this wide (px) to stay sharp on a large screen. */

@@ -12,6 +12,14 @@ import { DATA_MANAGE_MESSAGES } from '../../../shared/data-manage-messages';
 import { LINK_URL_ERROR, LINK_URL_MAX_LENGTH, linkUrlValidator } from '../../../shared/link-url';
 import { injectCurrentPage } from '../../../shared/page-titles';
 import { PHILIPPINE_AIRPORTS } from '../../../shared/philippine-airports';
+import {
+  ALL_PHILIPPINE_AIRPORTS_LABEL,
+  CHARTS_PAGE_ENABLED,
+  ChartAirportMode,
+  ChartAirports,
+  MAX_CHART_AIRPORTS,
+  namedChartAirports,
+} from '../../../shared/public-charts';
 import { QrUploadComponent } from '../../../shared/qr-upload/qr-upload';
 import { buildSubmitErrorMessage } from '../../../shared/submit-error-utils';
 import { TablePagination, TablePaginationComponent } from '../../../shared/table-pagination/table-pagination';
@@ -20,9 +28,8 @@ import { VALIDATION_MESSAGES } from '../../../shared/validation-messages';
 
 const CHARTS_API = `${environment.apiUrl.replace(/\/$/, '')}/data-management/charts`;
 
-interface ChartRow {
+interface ChartRow extends ChartAirports {
   id: number;
-  airport_icao: string | null;
   chart_name: string;
   description: string | null;
   /** The page a link chart opens; null for a chart that holds a PDF. */
@@ -50,11 +57,12 @@ const EMPTY_FILTERS: Record<ChartColumnKey, string> = {
 };
 
 /**
- * Data management page for the flight charts shown on the public Charts page: a PDF (chosen on this device or sent from
- * a phone through a QR code, up to 50 MB, kept in a folder on the server), its name, the (optional) airport it belongs to, an
- * optional description and the Enabled switch. Instead of a PDF a chart can be a link: the public page then sends the
- * visitor to that web address (it cannot be downloaded). Like Documents it has no template import/export: a file cannot
- * travel in a CSV.
+ * Data management page for the flight charts found by the public Charts search: a PDF (chosen on this device or sent from
+ * a phone through a QR code, up to 50 MB, kept in a folder on the server), its name, the airports it is listed for (one
+ * airport or none, several airports, or every Philippine airport), an optional description and the Enabled switch.
+ * Instead of a PDF a chart can be a link: the public page then sends the visitor to that web address (it can be
+ * downloaded only when it points to a PDF). Like Documents it has no template import/export: a file cannot travel in a
+ * CSV.
  */
 @Component({
   selector: 'app-charts-manage',
@@ -82,6 +90,9 @@ export class ChartsManageComponent implements OnInit {
   readonly VALIDATION_MESSAGES = VALIDATION_MESSAGES;
   readonly messages = DATA_MANAGE_MESSAGES;
   readonly airports = PHILIPPINE_AIRPORTS;
+  readonly maxAirports = MAX_CHART_AIRPORTS;
+  readonly chartsPageEnabled = CHARTS_PAGE_ENABLED;
+  readonly noAirportMessage = 'Add at least one airport.';
   readonly chartAccept = getAcceptAttribute(CHART_RULES);
   readonly chartHelperText = CHART_RULES.helperText;
   readonly formatFileSize = formatFileSize;
@@ -97,15 +108,22 @@ export class ChartsManageComponent implements OnInit {
       [Validators.required, Validators.maxLength(LINK_URL_MAX_LENGTH), linkUrlValidator],
     ],
     chart_name: ['', [Validators.required, Validators.maxLength(255)]],
-    // Optional: a chart may belong to no single airport.
+    airport_mode: ['SINGLE' as ChartAirportMode],
+    // For "One airport". Optional: a chart may belong to no single airport.
     airport_icao: ['', [Validators.pattern(/^[A-Za-z]{4}$/)]],
+    // The box of "Multiple airports": what is typed here joins airportList. Off (not validated) for the other choices.
+    airport_entry: [{ value: '', disabled: true }, [Validators.pattern(/^[A-Za-z]{4}$/)]],
     description: ['', [Validators.maxLength(1000)]],
-    // A new chart is shown on the public Charts page right away; switch it off to keep it hidden.
+    // A new chart is shown on the website right away; switch it off to keep it hidden.
     is_active: [true],
   });
 
   charts: ChartRow[] = [];
   editingId: number | null = null;
+  /** The airports of a "Multiple airports" chart. */
+  airportList: string[] = [];
+  /** Save was pressed: an empty airport list is then reported. */
+  attemptedSave = false;
   /** The file chosen on this device or received from the phone; null keeps the saved file when editing. */
   selectedFile: File | null = null;
   fileTouched = false;
@@ -123,6 +141,7 @@ export class ChartsManageComponent implements OnInit {
 
   constructor() {
     this.form.controls.source.valueChanges.subscribe((value) => this.setLinkFieldEnabled(value === 'link'));
+    this.form.controls.airport_mode.valueChanges.subscribe((value) => this.setAirportFieldsEnabled(value));
   }
 
   ngOnInit(): void {
@@ -158,6 +177,14 @@ export class ChartsManageComponent implements OnInit {
     return getUploadFileError(this.selectedFile, CHART_RULES, this.hasSavedFile ? '' : VALIDATION_MESSAGES.required);
   }
 
+  get airportMode(): ChartAirportMode {
+    return this.form.controls.airport_mode.value;
+  }
+
+  get airportListError(): boolean {
+    return this.airportMode === 'MULTIPLE' && this.airportList.length === 0;
+  }
+
   get hasActiveFilters(): boolean {
     return Object.values(this.columnFilters).some((value) => value);
   }
@@ -175,7 +202,7 @@ export class ChartsManageComponent implements OnInit {
       if (filters.id && !String(item.id).includes(filters.id)) {
         return false;
       }
-      if (filters.airport_icao && !(item.airport_icao ?? '').toLowerCase().includes(filters.airport_icao)) {
+      if (filters.airport_icao && !this.formatAirports(item).toLowerCase().includes(filters.airport_icao)) {
         return false;
       }
       if (filters.chart_name && !item.chart_name.toLowerCase().includes(filters.chart_name)) {
@@ -203,9 +230,8 @@ export class ChartsManageComponent implements OnInit {
         return (Number(left.is_active) - Number(right.is_active)) * directionMultiplier;
       }
 
-      // A chart without an airport sorts as an empty text (first when ascending).
-      const leftValue = sortColumn === 'file_name' ? this.formatFile(left) : (left[sortColumn] ?? '');
-      const rightValue = sortColumn === 'file_name' ? this.formatFile(right) : (right[sortColumn] ?? '');
+      const leftValue = this.sortText(left, sortColumn);
+      const rightValue = this.sortText(right, sortColumn);
       return (
         leftValue.localeCompare(rightValue, undefined, { numeric: true, sensitivity: 'base' }) * directionMultiplier
       );
@@ -217,6 +243,11 @@ export class ChartsManageComponent implements OnInit {
     return item.link_url
       ? `Link: ${item.link_url}`
       : `${item.file_name ?? ''} (${formatFileSize(item.file_size ?? 0)})`;
+  }
+
+  /** "RPLL", "RPLL, RPVM" or "All Philippine Airports"; empty for a chart of no airport. */
+  formatAirports(item: ChartRow): string {
+    return item.airport_mode === 'COUNTRY' ? ALL_PHILIPPINE_AIRPORTS_LABEL : namedChartAirports(item).join(', ');
   }
 
   loadCharts(): void {
@@ -255,10 +286,13 @@ export class ChartsManageComponent implements OnInit {
       source: item.link_url ? 'link' : 'file',
       link_url: item.link_url ?? '',
       chart_name: item.chart_name,
+      airport_mode: item.airport_mode,
       airport_icao: item.airport_icao ?? '',
+      airport_entry: '',
       description: item.description ?? '',
       is_active: item.is_active,
     });
+    this.airportList = [...item.airport_icaos];
     this.isModalOpen = true;
   }
 
@@ -278,17 +312,44 @@ export class ChartsManageComponent implements OnInit {
     this.changeDetectorRef.detectChanges();
   }
 
-  /** The ICAO code is four letters in capitals: anything else typed or pasted is dropped. */
-  onIcaoInput(input: HTMLInputElement): void {
+  /** An ICAO code is four letters in capitals: anything else typed or pasted is dropped. */
+  onIcaoInput(input: HTMLInputElement, controlName: 'airport_icao' | 'airport_entry'): void {
     const icao = input.value
       .replace(/[^A-Za-z]/g, '')
       .toUpperCase()
       .slice(0, 4);
     input.value = icao;
-    this.form.controls.airport_icao.setValue(icao);
+    this.form.controls[controlName].setValue(icao);
   }
 
-  showInvalid(controlName: 'airport_icao' | 'chart_name' | 'description' | 'link_url'): boolean {
+  /** Adds the airport typed in the box to the list (also on Enter, without submitting the form). */
+  addAirport(event?: Event): void {
+    event?.preventDefault();
+    const { airport_entry } = this.form.controls;
+    const icao = airport_entry.value;
+    if (airport_entry.disabled || !icao) {
+      return;
+    }
+    // An unfinished code stays in the box with its error.
+    if (airport_entry.invalid) {
+      airport_entry.markAsTouched();
+      return;
+    }
+
+    if (!this.airportList.includes(icao)) {
+      if (this.airportList.length >= MAX_CHART_AIRPORTS) {
+        return;
+      }
+      this.airportList = [...this.airportList, icao];
+    }
+    airport_entry.reset('');
+  }
+
+  removeAirport(icao: string): void {
+    this.airportList = this.airportList.filter((item) => item !== icao);
+  }
+
+  showInvalid(controlName: 'airport_icao' | 'airport_entry' | 'chart_name' | 'description' | 'link_url'): boolean {
     const control = this.form.controls[controlName];
     return control.invalid && (control.touched || control.dirty);
   }
@@ -297,7 +358,10 @@ export class ChartsManageComponent implements OnInit {
     this.errorMessage = '';
     this.successMessage = '';
     this.fileTouched = true;
-    if (this.form.invalid || this.fileErrorMessage) {
+    this.attemptedSave = true;
+    // A code left in the box counts: it joins the list without pressing Add Airport first.
+    this.addAirport();
+    if (this.form.invalid || this.fileErrorMessage || this.airportListError) {
       this.form.markAllAsTouched();
       return;
     }
@@ -316,8 +380,11 @@ export class ChartsManageComponent implements OnInit {
     body.append('chart_name', chartName);
     // Always sent: an empty text tells the server this chart is a file (it drops a saved link).
     body.append('link_url', isLink ? value.link_url.trim() : '');
-    // Always sent: an empty text clears the airport / description of a chart being edited.
-    body.append('airport_icao', value.airport_icao.toUpperCase());
+    body.append('airport_mode', value.airport_mode);
+    // Always sent: an empty text clears the airport / description of a chart being edited. Only the chosen choice's
+    // airports are sent.
+    body.append('airport_icao', value.airport_mode === 'SINGLE' ? value.airport_icao.toUpperCase() : '');
+    body.append('airport_icaos', value.airport_mode === 'MULTIPLE' ? this.airportList.join(',') : '');
     body.append('description', value.description.trim());
     body.append('is_active', String(value.is_active));
     if (!isLink && this.selectedFile) {
@@ -411,6 +478,29 @@ export class ChartsManageComponent implements OnInit {
     return this.sortDirection === 'asc' ? '↑' : '↓';
   }
 
+  private sortText(item: ChartRow, column: 'airport_icao' | 'chart_name' | 'file_name'): string {
+    if (column === 'file_name') {
+      return this.formatFile(item);
+    }
+    // A chart without an airport sorts as an empty text (first when ascending).
+    return column === 'airport_icao' ? this.formatAirports(item) : item.chart_name;
+  }
+
+  /** Only the airport box of the chosen choice is on; a disabled field is neither validated nor saved. */
+  private setAirportFieldsEnabled(mode: ChartAirportMode): void {
+    const { airport_icao, airport_entry } = this.form.controls;
+    for (const [control, enabled] of [
+      [airport_icao, mode === 'SINGLE'],
+      [airport_entry, mode === 'MULTIPLE'],
+    ] as const) {
+      if (enabled) {
+        control.enable({ emitEvent: false });
+      } else {
+        control.disable({ emitEvent: false });
+      }
+    }
+  }
+
   /** Turns the link field on (required) or off (emptied, not validated, not saved). */
   private setLinkFieldEnabled(enabled: boolean): void {
     const { link_url } = this.form.controls;
@@ -424,16 +514,21 @@ export class ChartsManageComponent implements OnInit {
 
   private resetForm(): void {
     this.editingId = null;
+    this.airportList = [];
+    this.attemptedSave = false;
     this.selectedFile = null;
     this.fileTouched = false;
     this.form.reset({
       source: 'file',
       link_url: '',
       chart_name: '',
+      airport_mode: 'SINGLE',
       airport_icao: '',
+      airport_entry: '',
       description: '',
       is_active: true,
     });
+    this.setAirportFieldsEnabled('SINGLE');
     this.setLinkFieldEnabled(false);
     this.form.markAsPristine();
     this.form.markAsUntouched();

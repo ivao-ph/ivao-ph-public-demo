@@ -28,6 +28,11 @@
   font-weight: 600;
 }
 
+/* The charts found on this site, listed above the links to other websites. */
+.chart-found {
+  margin-top: 0.25rem;
+}
+
 .chart-sources span {
   display: block;
   color: var(--c-slate-600);

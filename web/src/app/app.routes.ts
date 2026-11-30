@@ -3,6 +3,7 @@ import { LoginComponent } from './pages/login/login';
 import { adminRoleGuard } from './guards/admin-role.guard';
 import { authSessionGuard } from './guards/auth-session.guard';
 import { dataManagementAccessGuard } from './guards/data-management-access.guard';
+import { CHARTS_PAGE_ENABLED } from './shared/public-charts';
 
 // Public pages (no sign-in): home, members, pilots-lounge, atc-lounge, documents, charts, sceneries, contacts, privacy-policy, upload-file (opened from a QR code), login, forgot-password, set-password.
 // Signed-in pages: profile-settings (any user), data-management (+ its pages, by access code) and the admin pages (admins).
@@ -30,10 +31,10 @@ export const routes: Routes = [
     path: 'documents',
     loadComponent: () => import('./pages/documents/documents').then((m) => m.DocumentsComponent),
   },
-  {
-    path: 'charts',
-    loadComponent: () => import('./pages/charts/charts').then((m) => m.ChartsComponent),
-  },
+  // Switched off (CHARTS_PAGE_ENABLED): old links and bookmarks go to the Pilot's Lounge, which has the Charts search.
+  CHARTS_PAGE_ENABLED
+    ? { path: 'charts', loadComponent: () => import('./pages/charts/charts').then((m) => m.ChartsComponent) }
+    : { path: 'charts', redirectTo: 'pilots-lounge' },
   {
     path: 'sceneries',
     loadComponent: () => import('./pages/sceneries/sceneries').then((m) => m.SceneriesComponent),

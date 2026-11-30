@@ -72,6 +72,23 @@
   --c-map-spot-real: #0038a8;
   --c-map-spot-simulator: #d9480f;
 
+  /* Sign-in pages: the sky backdrop (a day sky, a night sky in the dark theme) and the boarding pass card on it */
+  --c-sky-1: #0a3a96;
+  --c-sky-2: #2d7fdc;
+  --c-sky-3: #8fd0ff;
+  --c-sky-4: #c9ecff;
+  --c-sea-1: #2a83d8;
+  --c-sea-2: #0a3a8a;
+  --c-sea-wave: rgb(255 255 255 / 22%);
+  --c-sky-sun: #fcd116;
+  --c-sky-glow: rgb(255 243 184 / 60%);
+  --c-sky-star: transparent;
+  --c-sky-cloud: #ffffff;
+  --sky-cloud-opacity: 0.8;
+  --c-sky-text-shadow: rgb(0 15 60 / 65%);
+  --c-pass-glass: rgb(255 255 255 / 86%);
+  --c-pass-shadow: rgb(0 20 60 / 35%);
+
   /* Admin banner accents (blue shades per page; the banner mixes them into --c-surface, so they follow the theme) */
   --c-banner-users-a: #1565c0;
   --c-banner-users-b: #42a5f5;
@@ -167,6 +184,19 @@ html[data-theme='dark'] {
   --c-banner-photo-ink: #e3eefa;
   --c-banner-photo-text: #cbd5e1;
   --c-banner-photo-link: #8ab8ec;
+
+  --c-sky-1: #050a1c;
+  --c-sky-2: #0c1c46;
+  --c-sky-3: #1d3a73;
+  --c-sky-4: #35558c;
+  --c-sea-1: #12315f;
+  --c-sea-2: #061333;
+  --c-sea-wave: rgb(255 255 255 / 18%);
+  --c-sky-sun: #e8eeff;
+  --c-sky-glow: rgb(157 180 240 / 60%);
+  --c-sky-star: rgb(255 255 255 / 90%);
+  --sky-cloud-opacity: 0.12;
+  --c-pass-glass: rgb(21 28 44 / 82%);
 
   --c-banner-users-a: #4a8ff0;
   --c-banner-users-b: #5bb4f5;

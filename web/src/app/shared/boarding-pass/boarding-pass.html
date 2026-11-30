@@ -1,0 +1,20 @@
+<div class="pass__top">
+  <div class="pass__strip">
+    <span class="pass__title"><img src="images/ivao-ph-icon.png" alt="" />{{ cardTitle }}</span>
+    <span class="pass__kind">Boarding Pass</span>
+  </div>
+  <div class="pass__flag"></div>
+
+  <div class="pass__body">
+    <h1 class="pass__heading">{{ heading }}</h1>
+    <p class="pass__subtitle" *ngIf="subtitle">{{ subtitle }}</p>
+    <ng-content />
+  </div>
+</div>
+
+<a class="pass__tear" [attr.href]="homeHref" (click)="tearOff($event)" aria-label="IVAO Philippines home" title="Home">
+  <svg class="pass__barcode" [attr.viewBox]="homeBarcode.viewBox" preserveAspectRatio="none" aria-hidden="true">
+    <path [attr.d]="homeBarcode.path" />
+  </svg>
+  <span class="pass__code">IVAO·PH</span>
+</a>

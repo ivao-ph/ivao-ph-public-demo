@@ -6,17 +6,18 @@ import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, take } from 'rxjs';
 
-import { PlaceholderBannerComponent } from '../../../placeholders/banner/placeholder-banner';
 import { AdminAuthService } from '../../../services/admin-auth.service';
+import { BoardingPassComponent } from '../../../shared/boarding-pass/boarding-pass';
 import { NETWORK_UNAVAILABLE_MESSAGE, getServerStatusMessage } from '../../../shared/submit-error-utils';
 import { PopupMessageComponent } from '../../../shared/popup/popup-message';
+import { SkyBackdropComponent } from '../../../shared/sky-backdrop/sky-backdrop';
 
 @Component({
   selector: 'app-set-password',
   standalone: true,
-  imports: [PopupMessageComponent, CommonModule, ReactiveFormsModule, PlaceholderBannerComponent],
+  imports: [PopupMessageComponent, CommonModule, ReactiveFormsModule, SkyBackdropComponent, BoardingPassComponent],
   templateUrl: './set-password.html',
-  styleUrl: './set-password.css',
+  styleUrl: '../login.css',
 })
 export class SetPasswordComponent {
   private readonly fb = inject(FormBuilder);

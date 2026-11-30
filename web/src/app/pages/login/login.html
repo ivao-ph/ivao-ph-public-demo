@@ -1,26 +1,22 @@
-<section class="home-shell">
-  <div class="route-loading-overlay" *ngIf="isCheckingSession" role="status" aria-live="polite" aria-label="Loading">
-    <div class="route-loading-spinner"></div>
-  </div>
+<div class="route-loading-overlay" *ngIf="isCheckingSession" role="status" aria-live="polite" aria-label="Loading">
+  <div class="route-loading-spinner"></div>
+</div>
 
-  <div class="route-loading-overlay" *ngIf="isLoading" role="status" aria-live="polite" aria-label="Logging in">
-    <div class="route-loading-spinner"></div>
-  </div>
+<div class="route-loading-overlay" *ngIf="isLoading" role="status" aria-live="polite" aria-label="Logging in">
+  <div class="route-loading-spinner"></div>
+</div>
 
-  <div class="form-shell login-shell" *ngIf="!isCheckingSession">
-    <app-placeholder-banner subheading="WELCOME TO" title="IVAO Philippines"></app-placeholder-banner>
-
-    <div class="dashboard-header">
-      <h2>Log In</h2>
-    </div>
-
+<app-sky-backdrop *ngIf="!isCheckingSession">
+  <app-boarding-pass heading="Log In" subtitle="Sign in to your account." [oneLineSubtitle]="true" [newTitle]="true">
     <form class="login-form" [formGroup]="form" (ngSubmit)="submit()">
       <label
         class="universal-input-field"
         [class.uf-invalid]="form.controls.login_email.touched && form.controls.login_email.hasError('required')"
       >
         <span>Email Address</span>
-        <input type="text" formControlName="login_email" placeholder="Enter login email" />
+        <div class="login-field login-field--mail">
+          <input type="text" formControlName="login_email" placeholder="Enter login email" />
+        </div>
         <small
           class="feedback error"
           *ngIf="form.controls.login_email.touched && form.controls.login_email.hasError('required')"
@@ -44,7 +40,7 @@
         [class.uf-invalid]="form.controls.login_password.touched && form.controls.login_password.hasError('required')"
       >
         <span>Password</span>
-        <div class="password-peek-field">
+        <div class="password-peek-field login-field login-field--lock">
           <input
             [type]="isPasswordPeekActive ? 'text' : 'password'"
             formControlName="login_password"
@@ -84,13 +80,17 @@
         </small>
       </label>
 
-      <button type="submit" class="login-submit-button" [disabled]="isLoading" style="margin-top: 2rem">
-        {{ isLoading ? 'Logging in...' : 'Login' }}
-      </button>
+      <div class="login-actions">
+        <button type="submit" class="login-submit-button" [disabled]="isLoading">
+          {{ isLoading ? 'Logging in...' : 'Log In' }}
+        </button>
 
-      <p class="forgot-password-link" *ngIf="forgotPasswordEnabled">
-        <a routerLink="/forgot-password" [queryParams]="{ email: form.controls.login_email.value }">Forgot password?</a>
-      </p>
+        <p class="login-link" *ngIf="forgotPasswordEnabled">
+          <a routerLink="/forgot-password" [queryParams]="{ email: form.controls.login_email.value }"
+            >Forgot password?</a
+          >
+        </p>
+      </div>
 
       <app-popup-message
         [type]="isSuccess ? 'success' : 'error'"
@@ -98,5 +98,5 @@
         (closed)="feedbackMessage = ''"
       />
     </form>
-  </div>
-</section>
+  </app-boarding-pass>
+</app-sky-backdrop>

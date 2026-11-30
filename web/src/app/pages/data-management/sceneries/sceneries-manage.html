@@ -367,17 +367,37 @@
         ></app-qr-upload>
 
         <small class="universal-helper-text-gray">{{ imageHelperText }}</small>
+        <small class="universal-helper-text-gray" role="status" *ngIf="isShrinkingImage || imageNote">
+          {{ isShrinkingImage ? 'Reducing the image to 2 MB or smaller...' : imageNote }}
+        </small>
         <small class="uf-error" *ngIf="imageError">{{ imageError }}</small>
 
-        @if (selectedPreviewUrl) {
-          <img class="sceneries-image-preview" [src]="selectedPreviewUrl" alt="Preview of the chosen scenery image" />
-        } @else if (showSavedImage && editingScenery) {
-          <img
-            class="sceneries-image-preview"
-            [appAuthSrc]="imageUrl(editingScenery)"
-            [appAuthAdmin]="true"
-            alt="The saved scenery image"
+        <div class="manage-toggle-row">
+          <label class="manage-active">
+            <span>Auto-fill the image to 16:9</span>
+
+            <input type="checkbox" class="switch-input" role="switch" formControlName="image_auto_fill" />
+          </label>
+        </div>
+        <small class="universal-helper-text-gray">
+          On: the image fills the whole 16:9 frame, and what does not fit is cut off. Off: the whole image is shown,
+          with empty space around it when it is not 16:9.
+        </small>
+
+        @if (hasPreview) {
+          <app-scenery-image-adjuster
+            [src]="selectedPreviewUrl"
+            [savedSrc]="showSavedImage && editingScenery ? imageUrl(editingScenery) : ''"
+            [fill]="form.controls.image_auto_fill.value"
+            [disabled]="isSaving"
+            [focusX]="form.controls.image_focus_x.value"
+            [focusY]="form.controls.image_focus_y.value"
+            [zoom]="form.controls.image_zoom.value"
+            (positionChange)="form.patchValue($event)"
           />
+        }
+
+        @if (showSavedImage) {
           <small class="universal-helper-text-gray">
             Current image. Choose a new file only to replace it.
             <button type="button" class="sceneries-link-button" (click)="setRemoveImage(true)">Remove image</button>
@@ -428,7 +448,11 @@
             Delete
           </button>
 
-          <button type="submit" class="universal-button universal-button--save" [disabled]="isSaving">
+          <button
+            type="submit"
+            class="universal-button universal-button--save"
+            [disabled]="isSaving || isShrinkingImage"
+          >
             {{ isSaving ? 'Saving...' : isEditMode ? 'Update' : 'Add' }}
           </button>
         </div>

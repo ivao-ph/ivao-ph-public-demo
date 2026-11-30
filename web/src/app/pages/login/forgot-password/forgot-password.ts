@@ -6,11 +6,12 @@ import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, finalize, interval, take } from 'rxjs';
 
-import { PlaceholderBannerComponent } from '../../../placeholders/banner/placeholder-banner';
 import { AdminAuthService } from '../../../services/admin-auth.service';
+import { BoardingPassComponent } from '../../../shared/boarding-pass/boarding-pass';
 import { NETWORK_UNAVAILABLE_MESSAGE, getServerStatusMessage } from '../../../shared/submit-error-utils';
 import { PopupMessageComponent } from '../../../shared/popup/popup-message';
 import { PopupTone } from '../../../shared/popup/popup.service';
+import { SkyBackdropComponent } from '../../../shared/sky-backdrop/sky-backdrop';
 
 const CANCELLED_MESSAGE = 'Request cancelled.';
 const SEND_DELAY_SECONDS = 3;
@@ -19,9 +20,9 @@ const BASIC_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 @Component({
   selector: 'app-forgot-password',
   standalone: true,
-  imports: [PopupMessageComponent, CommonModule, ReactiveFormsModule, PlaceholderBannerComponent],
+  imports: [PopupMessageComponent, CommonModule, ReactiveFormsModule, SkyBackdropComponent, BoardingPassComponent],
   templateUrl: './forgot-password.html',
-  styleUrl: './forgot-password.css',
+  styleUrl: '../login.css',
 })
 export class ForgotPasswordComponent implements OnDestroy {
   private readonly fb = inject(FormBuilder);

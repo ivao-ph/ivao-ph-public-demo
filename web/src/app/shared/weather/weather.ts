@@ -1,12 +1,13 @@
 import { CommonModule, DatePipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 
 import { Notam, WeatherService } from '../../services/weather.service';
 import { PHILIPPINE_AIRPORTS } from '../philippine-airports';
+import { decodeNotam } from './notam-decoder';
 
 /**
- * The "Weather & NOTAMs" section. Home and Pilot's Lounge both show this component; the lookup state comes from the
- * shared WeatherService, so an airport looked up on one page is shown on the other.
+ * The "Weather & NOTAMs" section. Pilot's Lounge and ATC Lounge both show this component; the lookup state comes from
+ * the shared WeatherService, so an airport looked up on one page is shown on the other.
  */
 @Component({
   selector: 'app-weather',
@@ -31,6 +32,24 @@ export class WeatherComponent {
   readonly activeNotams = this.weather.activeNotams;
   readonly upcomingNotams = this.weather.upcomingNotams;
   readonly weatherLoading = this.weather.loading;
+  readonly reportsLoading = this.weather.reportsLoading;
+  readonly notamsLoading = this.weather.notamsLoading;
+  readonly plainEnglish = this.weather.plainEnglish;
+  readonly pasting = this.weather.pasting;
+  readonly pasted = this.weather.pasted;
+
+  /** Each listed NOTAM in plain words; worked out only while "Plain English" is on. */
+  readonly decodedNotams = computed(
+    () =>
+      new Map(
+        (this.notamCard().data?.notams ?? []).map((notam) => [notam, decodeNotam(notam.text, notam.qCode ?? '')]),
+      ),
+  );
+  /** The pasted NOTAM in plain words; null while the box is empty. */
+  readonly decodedPaste = computed(() => (this.pasted().trim() ? decodeNotam(this.pasted()) : null));
+  /** The "Paste" button is offered only where the browser can read the clipboard. */
+  readonly canReadClipboard = !!navigator.clipboard?.readText;
+  readonly clipboardRefused = signal(false);
 
   onWeatherIcaoInput(input: HTMLInputElement): void {
     this.weather.setIcaoFromInput(input);
@@ -38,6 +57,36 @@ export class WeatherComponent {
 
   fetchWeather(): void {
     this.weather.fetch();
+  }
+
+  reloadReports(): void {
+    this.weather.reloadReports();
+  }
+
+  reloadNotams(): void {
+    this.weather.reloadNotams();
+  }
+
+  setPlainEnglish(on: boolean): void {
+    this.weather.setPlainEnglish(on);
+  }
+
+  togglePasting(): void {
+    this.clipboardRefused.set(false);
+    this.pasting.set(!this.pasting());
+  }
+
+  setPasted(text: string): void {
+    this.clipboardRefused.set(false);
+    this.pasted.set(text);
+  }
+
+  async pasteFromClipboard(): Promise<void> {
+    try {
+      this.setPasted(await navigator.clipboard.readText());
+    } catch {
+      this.clipboardRefused.set(true);
+    }
   }
 
   /** How long a NOTAM applies: "5 h" up to 48 hours, then whole days ("14 days"). A 23:59 end counts as the full day. */

@@ -7,7 +7,6 @@ import { Subscription } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { PlaceholderBannerDataManagementComponent } from '../../../placeholders/banner/placeholder-banner-data-management';
 import { AdminAuthService } from '../../../services/admin-auth.service';
-import { AuthImageDirective } from '../../../shared/auth-image';
 import { DATA_MANAGE_MESSAGES } from '../../../shared/data-manage-messages';
 import { LINK_URL_ERROR, LINK_URL_MAX_LENGTH, linkUrlValidator } from '../../../shared/link-url';
 import { injectCurrentPage } from '../../../shared/page-titles';
@@ -15,6 +14,7 @@ import { PHILIPPINE_AIRPORTS } from '../../../shared/philippine-airports';
 import { PopupMessageComponent } from '../../../shared/popup/popup-message';
 import { PopupService } from '../../../shared/popup/popup.service';
 import { QrUploadComponent } from '../../../shared/qr-upload/qr-upload';
+import { CENTERED_SCENERY_IMAGE, SceneryImagePosition } from '../../../shared/scenery-image';
 import {
   SCENERY_SHARED_GROUPS,
   SCENERY_SIMULATORS,
@@ -26,18 +26,26 @@ import {
 } from '../../../shared/scenery-simulators';
 import { buildSubmitErrorMessage } from '../../../shared/submit-error-utils';
 import { TablePagination, TablePaginationComponent } from '../../../shared/table-pagination/table-pagination';
-import { SCENERY_IMAGE_RULES, getAcceptAttribute, getUploadFileError } from '../../../shared/upload-files';
+import { IMAGE_SHRINK_FAILED_MESSAGE, shrinkImage } from '../../../shared/shrink-image';
+import {
+  SCENERY_IMAGE_RULES,
+  formatFileSize,
+  getAcceptAttribute,
+  getUploadFileError,
+} from '../../../shared/upload-files';
 import { VALIDATION_MESSAGES } from '../../../shared/validation-messages';
+import { SceneryImageAdjusterComponent } from './scenery-image-adjuster';
 
 const SCENERIES_API = `${environment.apiUrl.replace(/\/$/, '')}/data-management/sceneries`;
 const ICAO_PATTERN = /^[A-Za-z]{4}$/;
 
-interface SceneryRow extends SceneryLinks {
+interface SceneryRow extends SceneryLinks, SceneryImagePosition {
   id: number;
   airport_icao: string;
   airport_name: string;
   note: string | null;
   has_image: boolean;
+  image_auto_fill: boolean;
   image_name: string | null;
   image_size: number | null;
   is_active: boolean;
@@ -83,10 +91,10 @@ function linkControl(): FormControl<string> {
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    AuthImageDirective,
     PlaceholderBannerDataManagementComponent,
     PopupMessageComponent,
     QrUploadComponent,
+    SceneryImageAdjusterComponent,
     TablePaginationComponent,
   ],
   templateUrl: './sceneries-manage.html',
@@ -128,6 +136,10 @@ export class SceneriesManageComponent implements OnInit, OnDestroy {
     link_fsx: linkControl(),
     link_fs9: linkControl(),
     link_xplane: linkControl(),
+    image_auto_fill: [true],
+    image_focus_x: [CENTERED_SCENERY_IMAGE.image_focus_x],
+    image_focus_y: [CENTERED_SCENERY_IMAGE.image_focus_y],
+    image_zoom: [CENTERED_SCENERY_IMAGE.image_zoom],
     note: ['', [Validators.maxLength(1000)]],
     is_active: [false],
   });
@@ -140,6 +152,10 @@ export class SceneriesManageComponent implements OnInit, OnDestroy {
   /** The saved picture is dropped when saving. */
   removeImage = false;
   imageError = '';
+  /** A chosen picture over the size limit is being reduced. */
+  isShrinkingImage = false;
+  /** How much the chosen picture was reduced ('' when it was not). */
+  imageNote = '';
   airportLookup: AirportLookup = 'idle';
   /** "City, Country" of the airport found. */
   airportPlace = '';
@@ -160,6 +176,8 @@ export class SceneriesManageComponent implements OnInit, OnDestroy {
   /** The airport name that belongs to the code in the form: it is cleared when the code changes. */
   private nameOfCode = '';
   private lookupRequest: Subscription | null = null;
+  /** Bumped when the picture changes or the form is left, so a reduction that ends late is dropped. */
+  private imageChoice = 0;
 
   constructor() {
     for (const group of SCENERY_SHARED_GROUPS) {
@@ -172,6 +190,7 @@ export class SceneriesManageComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.imageChoice++;
     this.lookupRequest?.unsubscribe();
     this.releasePreview();
   }
@@ -202,6 +221,11 @@ export class SceneriesManageComponent implements OnInit, OnDestroy {
 
   get showSavedImage(): boolean {
     return !!this.editingScenery?.has_image && !this.removeImage && !this.selectedFile;
+  }
+
+  /** There is a picture to show: the one just chosen, or the saved one. */
+  get hasPreview(): boolean {
+    return !!this.selectedPreviewUrl || this.showSavedImage;
   }
 
   get hasActiveFilters(): boolean {
@@ -302,6 +326,8 @@ export class SceneriesManageComponent implements OnInit, OnDestroy {
     for (const { flag } of SCENERY_SHARED_GROUPS) {
       this.form.controls[flag].setValue(item[flag]);
     }
+    this.form.controls.image_auto_fill.setValue(item.image_auto_fill);
+    this.setImagePosition(item);
     this.form.controls.note.setValue(item.note ?? '');
     this.form.controls.is_active.setValue(item.is_active);
 
@@ -329,13 +355,39 @@ export class SceneriesManageComponent implements OnInit, OnDestroy {
     this.findAirport(icao);
   }
 
-  onFileChange(file: File | null): void {
+  /** Takes the picture chosen on this device or sent from the phone; one over the size limit is reduced first. */
+  async onFileChange(file: File | null): Promise<void> {
+    const choice = ++this.imageChoice;
     this.releasePreview();
     this.selectedFile = file;
     this.removeImage = false;
-    this.imageError = file ? getUploadFileError(file, SCENERY_IMAGE_RULES, '') : '';
-    if (file && !this.imageError) {
-      this.selectedPreviewUrl = URL.createObjectURL(file);
+    this.isShrinkingImage = false;
+    this.imageNote = '';
+    // The size is not an error here: it is dealt with below.
+    this.imageError = file ? getUploadFileError(file, { ...SCENERY_IMAGE_RULES, maxBytes: Infinity }, '') : '';
+    // A new picture starts centred; without one, the saved picture is back with its own adjustment.
+    this.setImagePosition(file ? CENTERED_SCENERY_IMAGE : (this.editingScenery ?? CENTERED_SCENERY_IMAGE));
+
+    let picture = this.imageError ? null : file;
+    if (picture && picture.size > SCENERY_IMAGE_RULES.maxBytes) {
+      this.isShrinkingImage = true;
+      this.changeDetectorRef.detectChanges();
+      const reduced = await shrinkImage(picture, SCENERY_IMAGE_RULES.maxBytes);
+      if (choice !== this.imageChoice) {
+        return;
+      }
+      this.isShrinkingImage = false;
+      if (reduced) {
+        this.selectedFile = reduced;
+        this.imageNote = `The image was reduced from ${formatFileSize(picture.size)} to ${formatFileSize(reduced.size)}.`;
+      } else {
+        this.imageError = IMAGE_SHRINK_FAILED_MESSAGE;
+      }
+      picture = reduced;
+    }
+
+    if (picture) {
+      this.selectedPreviewUrl = URL.createObjectURL(picture);
     }
     this.changeDetectorRef.detectChanges();
   }
@@ -364,7 +416,7 @@ export class SceneriesManageComponent implements OnInit, OnDestroy {
     if (!airportName) {
       this.form.controls.airport_name.setErrors({ required: true });
     }
-    if (this.form.invalid || this.noLinkError || this.imageError) {
+    if (this.form.invalid || this.noLinkError || this.imageError || this.isShrinkingImage) {
       return;
     }
 
@@ -380,6 +432,12 @@ export class SceneriesManageComponent implements OnInit, OnDestroy {
     for (const { field } of this.simulators) {
       body.append(field, shownFields.has(field) ? value[field].trim() : '');
     }
+    body.append('image_auto_fill', String(value.image_auto_fill));
+    // Like a link that is not shown: without the adjustable preview, no adjustment is saved.
+    const position = value.image_auto_fill && this.hasPreview ? value : CENTERED_SCENERY_IMAGE;
+    body.append('image_focus_x', String(position.image_focus_x));
+    body.append('image_focus_y', String(position.image_focus_y));
+    body.append('image_zoom', String(position.image_zoom));
     body.append('note', value.note.trim());
     body.append('is_active', String(value.is_active));
     if (this.selectedFile) {
@@ -565,18 +623,25 @@ export class SceneriesManageComponent implements OnInit, OnDestroy {
     this.selectedFile = null;
     this.removeImage = false;
     this.imageError = '';
+    this.imageChoice++;
+    this.isShrinkingImage = false;
+    this.imageNote = '';
     this.airportLookup = 'idle';
     this.airportPlace = '';
     this.nameOfCode = '';
     this.attemptedSave = false;
-    // Every field goes back to its starting value: empty, with Enabled and the shared MSFS link off and the shared P3D
-    // link on.
+    // Every field goes back to its starting value: empty, with Enabled and the shared MSFS link off, and the shared P3D
+    // link and the image auto-fill on.
     this.form.reset();
     for (const group of SCENERY_SHARED_GROUPS) {
       this.setSharedLink(group, this.form.controls[group.flag].value);
     }
     this.form.markAsPristine();
     this.form.markAsUntouched();
+  }
+
+  private setImagePosition({ image_focus_x, image_focus_y, image_zoom }: SceneryImagePosition): void {
+    this.form.patchValue({ image_focus_x, image_focus_y, image_zoom });
   }
 
   private releasePreview(): void {

@@ -28,8 +28,21 @@
   box-sizing: border-box;
 }
 
-.form-shell.login-shell {
-  width: min(var(--form-shell-width-login), 100%);
+/* The sign-in pages: their sky backdrop (shared/sky-backdrop) fills everything between the header and the footer. */
+.route-viewport:has(app-sky-backdrop),
+.route-viewport:has(app-sky-backdrop) > router-outlet + * {
+  display: flex;
+  flex-direction: column;
+}
+
+.route-viewport:has(app-sky-backdrop) > router-outlet + * {
+  /* Full width: the route viewport aligns its items to the start. */
+  align-self: stretch;
+  flex: 1 0 auto;
+}
+
+.route-viewport:has(app-sky-backdrop) + app-site-footer {
+  margin-top: 0;
 }
 
 /* Page wrapper of the Members page and the data management / admin list pages. */

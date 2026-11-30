@@ -40,7 +40,8 @@ import { PlaceholderBannerComponent } from '../../placeholders/banner/placeholde
             changed it, shown to the signed-in staff who manage or approve events.
           </li>
           <li>
-            <strong>Your browser:</strong> your sign-in session and your Light / Dark / System theme choice are kept in
+            <strong>Your browser:</strong> your sign-in session, your Light / Dark / System theme choice, your Plain
+            English choice for NOTAMs and the order of the greetings and cut effects on the sign-in card are kept in
             your browser's local storage. We do not use advertising cookies.
           </li>
         </ul>

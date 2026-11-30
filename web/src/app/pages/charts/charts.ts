@@ -7,34 +7,37 @@ import { getAuthHeader } from '../../app';
 import { PlaceholderBannerComponent } from '../../placeholders/banner/placeholder-banner';
 import { ChartSearchComponent } from '../../shared/chart-search/chart-search';
 import { DATA_MANAGE_MESSAGES } from '../../shared/data-manage-messages';
-import { FileActionsComponent } from '../../shared/file-actions/file-actions';
-import { getLinkHost } from '../../shared/link-url';
 import { PHILIPPINE_AIRPORTS } from '../../shared/philippine-airports';
+import { PublicChartListComponent } from '../../shared/public-chart-list/public-chart-list';
 import {
+  ALL_PHILIPPINE_AIRPORTS_LABEL,
   CHARTS_API,
   CHART_LIST_ANCHOR,
   PublicChart,
   airportChartsAnchor,
+  namedChartAirports,
   scrollToAnchor,
 } from '../../shared/public-charts';
-import { PublicFileService } from '../../shared/public-file.service';
 import { buildSubmitErrorMessage } from '../../shared/submit-error-utils';
-import { formatFileSize } from '../../shared/upload-files';
 import { PopupMessageComponent } from '../../shared/popup/popup-message';
 
-interface AirportCharts {
-  /** '' for the charts without an airport. */
+/** One heading of the list and its charts: an airport, every Philippine airport, or the charts without an airport. */
+interface ChartSection {
+  /** '' for a heading that is not one airport. */
   icao: string;
-  /** The airport's name when it is a known Philippine airport. */
+  /** The airport's name when it is a known Philippine airport; the whole heading when there is no ICAO code. */
   name: string;
   charts: PublicChart[];
 }
 
-/** Public Charts page: the Charts search, then the airport charts managed on Data Management > Charts, by airport. */
+/**
+ * Public Charts page: the Charts search, then the charts managed on Data Management > Charts: those of every Philippine
+ * airport first, then by airport (a chart of several airports is listed under each), then the rest.
+ */
 @Component({
   selector: 'app-charts',
   standalone: true,
-  imports: [PopupMessageComponent, PlaceholderBannerComponent, ChartSearchComponent, FileActionsComponent],
+  imports: [PopupMessageComponent, PlaceholderBannerComponent, ChartSearchComponent, PublicChartListComponent],
   template: `
     <section class="page-shell">
       <div class="form-shell">
@@ -50,54 +53,24 @@ interface AirportCharts {
 
         @if (isLoading()) {
           <p class="universal-helper-text-gray" role="status">{{ messages.loading('Charts') }}...</p>
-        } @else if (!errorMessage() && airports().length === 0) {
+        } @else if (!errorMessage() && sections().length === 0) {
           <p class="universal-helper-text-gray">{{ messages.noRecords('Charts') }}</p>
         }
 
         <div class="charts-list" [id]="chartListAnchor">
-          @for (airport of airports(); track airport.icao) {
-            <h2 class="charts-airport" [attr.id]="airport.icao ? airportChartsAnchor(airport.icao) : null">
-              @if (airport.icao) {
-                {{ airport.icao }}
-                @if (airport.name) {
-                  <span class="charts-airport__name">- {{ airport.name }}</span>
+          @for (section of sections(); track section.icao || section.name) {
+            <h2 class="charts-airport" [attr.id]="section.icao ? airportChartsAnchor(section.icao) : null">
+              @if (section.icao) {
+                {{ section.icao }}
+                @if (section.name) {
+                  <span class="charts-airport__name">- {{ section.name }}</span>
                 }
               } @else {
-                Other Charts
+                {{ section.name }}
               }
             </h2>
 
-            <ul class="file-list">
-              @for (chart of airport.charts; track chart.id) {
-                <li class="file-item">
-                  <div class="file-item__text">
-                    <h3 class="charts-chart">
-                      @if (chart.link_url) {
-                        <a [href]="chart.link_url" target="_blank" rel="noopener noreferrer">{{ chart.chart_name }}</a>
-                      } @else {
-                        <a
-                          href="#"
-                          (click)="$event.preventDefault(); open(chart, 'view')"
-                          [attr.aria-disabled]="busyId() === chart.id"
-                          >{{ chart.chart_name }}</a
-                        >
-                      }
-                    </h3>
-                    @if (chart.description) {
-                      <p>{{ chart.description }}</p>
-                    }
-                    <p>{{ describe(chart) }}</p>
-                  </div>
-                  <app-file-actions
-                    label="chart"
-                    [canDownload]="!chart.link_url || chart.link_is_pdf"
-                    [busy]="busyId() === chart.id"
-                    (view)="open(chart, 'view')"
-                    (download)="open(chart, 'download')"
-                  ></app-file-actions>
-                </li>
-              }
-            </ul>
+            <app-public-chart-list [charts]="section.charts"></app-public-chart-list>
           }
         </div>
       </div>
@@ -119,27 +92,11 @@ interface AirportCharts {
     .charts-airport__name {
       font-weight: 400;
     }
-
-    .charts-chart {
-      margin: 0 0 0.25rem;
-      font-size: 1.1rem;
-    }
-
-    .charts-chart a {
-      color: var(--c-brand-ink);
-      text-decoration: none;
-    }
-
-    .charts-chart a:hover,
-    .charts-chart a:focus-visible {
-      text-decoration: underline;
-    }
   `,
 })
 export class ChartsComponent implements OnInit {
   private readonly title = inject(Title);
   private readonly http = inject(HttpClient);
-  private readonly publicFiles = inject(PublicFileService);
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
 
@@ -149,25 +106,46 @@ export class ChartsComponent implements OnInit {
 
   readonly isLoading = signal(true);
   readonly errorMessage = signal('');
-  /** The chart whose file is being fetched (its buttons are disabled meanwhile). */
-  readonly busyId = signal<number | null>(null);
   private readonly charts = signal<PublicChart[]>([]);
 
-  /** The charts grouped by airport; the API already sorts them by airport and chart name. */
-  readonly airports = computed<AirportCharts[]>(() => {
-    const groups = new Map<string, AirportCharts>();
+  readonly sections = computed<ChartSection[]>(() => {
+    const countryWide: PublicChart[] = [];
+    const withoutAirport: PublicChart[] = [];
+    const byAirport = new Map<string, PublicChart[]>();
+
     for (const chart of this.charts()) {
-      const icao = chart.airport_icao ?? '';
-      let group = groups.get(icao);
-      if (!group) {
-        const known = PHILIPPINE_AIRPORTS.find((airport) => airport.icao === icao);
-        group = { icao, name: known?.name ?? '', charts: [] };
-        groups.set(icao, group);
+      if (chart.airport_mode === 'COUNTRY') {
+        countryWide.push(chart);
+        continue;
       }
-      group.charts.push(chart);
+
+      const icaos = namedChartAirports(chart);
+      if (icaos.length === 0) {
+        withoutAirport.push(chart);
+      }
+      for (const icao of icaos) {
+        byAirport.set(icao, [...(byAirport.get(icao) ?? []), chart]);
+      }
     }
 
-    return [...groups.values()];
+    const airports = [...byAirport.keys()].sort().map((icao) => ({
+      icao,
+      name: PHILIPPINE_AIRPORTS.find((airport) => airport.icao === icao)?.name ?? '',
+      charts: byAirport.get(icao)!,
+    }));
+
+    return [
+      { icao: '', name: ALL_PHILIPPINE_AIRPORTS_LABEL, charts: countryWide },
+      ...airports,
+      { icao: '', name: 'Other Charts', charts: withoutAirport },
+    ]
+      .filter((section) => section.charts.length > 0)
+      .map((section) => ({
+        ...section,
+        charts: [...section.charts].sort((left, right) =>
+          left.chart_name.localeCompare(right.chart_name, undefined, { numeric: true, sensitivity: 'base' }),
+        ),
+      }));
   });
 
   constructor() {
@@ -198,47 +176,5 @@ export class ChartsComponent implements OnInit {
     if (anchor) {
       afterNextRender(() => scrollToAnchor(anchor), { injector: this.injector });
     }
-  }
-
-  /** "PDF - 1.2 MB", or "Link - example.com" for a chart that points to a page. */
-  describe(chart: PublicChart): string {
-    return chart.link_url ? `Link - ${getLinkHost(chart.link_url)}` : `PDF - ${formatFileSize(chart.file_size ?? 0)}`;
-  }
-
-  /**
-   * A link opens in a new tab; only a link to a PDF can also be downloaded (the server fetches it). A file is shown in a new tab or saved (see PublicFileService
-   * for why it is fetched instead of linked).
-   */
-  open(chart: PublicChart, mode: 'view' | 'download'): void {
-    const isLink = !!chart.link_url;
-    if (isLink && mode === 'view') {
-      window.open(chart.link_url!, '_blank', 'noopener,noreferrer');
-      return;
-    }
-    if (isLink && !chart.link_is_pdf) {
-      return;
-    }
-
-    const fileName = isLink ? `${chart.chart_name}.pdf` : chart.file_name;
-    if (!fileName || this.busyId() !== null) {
-      return;
-    }
-
-    this.busyId.set(chart.id);
-    this.errorMessage.set('');
-    this.publicFiles.open(`${CHARTS_API}/${chart.id}/file`, fileName, 'application/pdf', mode).subscribe({
-      next: () => this.busyId.set(null),
-      error: (error) => {
-        this.errorMessage.set(
-          buildSubmitErrorMessage(error, {
-            notFoundMessage: isLink
-              ? 'This PDF could not be downloaded from the website it is on. Please use View to open it instead.'
-              : 'This chart is no longer available. Please refresh the page.',
-            fallbackMessage: 'Unable to open the chart. Please try again.',
-          }),
-        );
-        this.busyId.set(null);
-      },
-    });
   }
 }

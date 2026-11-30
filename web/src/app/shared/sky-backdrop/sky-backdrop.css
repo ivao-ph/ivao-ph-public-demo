@@ -1,0 +1,209 @@
+:host,
+.sky {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+
+.sky {
+  --sea-height: 95px;
+  position: relative;
+  overflow: hidden;
+  font-family: 'IVAO Sans', 'Segoe UI', sans-serif;
+  background: linear-gradient(
+    var(--c-sky-1),
+    var(--c-sky-2) calc(50% - 48px),
+    var(--c-sky-3) calc(80% - 76px),
+    var(--c-sky-4) calc(100% - var(--sea-height))
+  );
+}
+
+/* The flag colors along the bottom edge */
+.sky::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 5px;
+  background: linear-gradient(90deg, var(--c-ph-blue) 0 33.34%, var(--c-ph-red) 33.34% 66.67%, var(--c-ph-gold) 66.67%);
+}
+
+.sky__stars,
+.sky__sea,
+.sky__scene,
+.sky__scene > * {
+  position: absolute;
+  display: block;
+}
+
+/* Transparent in the light theme */
+.sky__stars {
+  --dot: var(--c-sky-star) 0 1.3px, transparent 1.8px;
+  inset: 0 0 40%;
+  background-image:
+    radial-gradient(circle at 8% 48%, var(--dot)), radial-gradient(circle at 17% 19%, var(--dot)),
+    radial-gradient(circle at 31% 58%, var(--dot)), radial-gradient(circle at 44% 13%, var(--dot)),
+    radial-gradient(circle at 52% 43%, var(--dot)), radial-gradient(circle at 63% 22%, var(--dot)),
+    radial-gradient(circle at 72% 63%, var(--dot)), radial-gradient(circle at 90% 50%, var(--dot)),
+    radial-gradient(circle at 95% 11%, var(--dot)), radial-gradient(circle at 23% 76%, var(--dot)),
+    radial-gradient(circle at 58% 73%, var(--dot)), radial-gradient(circle at 81% 8%, var(--dot));
+}
+
+.sky__sea {
+  --wave: linear-gradient(var(--c-sea-wave) 0 0) no-repeat;
+  inset: auto 0 0;
+  height: var(--sea-height);
+  background:
+    var(--wave) 8% 16px / 18% 2px,
+    var(--wave) 72% 28px / 14% 2px,
+    var(--wave) 40% 42px / 11% 2px,
+    linear-gradient(var(--c-sea-1), var(--c-sea-2));
+}
+
+/* The artwork keeps its places beside the page content, however wide the screen is. */
+.sky__scene {
+  inset: 0;
+  width: min(100%, 1280px);
+  margin-inline: auto;
+}
+
+/* The sun (a moon in the dark theme) with its glow */
+.sky__sun {
+  top: 16px;
+  left: calc(52% - 96px);
+  width: 192px;
+  height: 192px;
+  background: radial-gradient(closest-side, var(--c-sky-sun) 0 33%, var(--c-sky-glow) 34%, transparent);
+}
+
+.sky__cloud {
+  width: 102px;
+  height: 21px;
+  opacity: var(--sky-cloud-opacity);
+  background:
+    radial-gradient(ellipse 44px 8px at 44px 13px, var(--c-sky-cloud) 97%, transparent),
+    radial-gradient(ellipse 28px 7px at 74px 7px, var(--c-sky-cloud) 97%, transparent);
+  transform-origin: top left;
+}
+
+.sky__cloud--left {
+  top: 435px;
+  left: 4.5%;
+}
+
+.sky__cloud--middle {
+  top: 354px;
+  left: 45%;
+  transform: scale(0.8);
+}
+
+.sky__cloud--right {
+  top: 61px;
+  left: 87.5%;
+  transform: scale(0.7);
+}
+
+.sky__plane {
+  top: 52px;
+  left: 7.4%;
+  width: 435px;
+}
+
+.sky__island {
+  bottom: 80px;
+  left: 7.2%;
+  width: 475px;
+}
+
+/* The height covers the tallest state of the card (Log In with errors), so the artwork does not move with it. */
+.sky__content {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 440px;
+  align-items: start;
+  gap: 2rem;
+  box-sizing: border-box;
+  min-height: 710px;
+  padding: 2.5rem max(1.5rem, (100% - 1050px) / 2) 2.75rem;
+}
+
+/* Text on the artwork is literal white, as on the page banner. */
+.sky__welcome {
+  margin: 0;
+  padding-top: 7.5rem;
+  color: #ffffff;
+  text-shadow: 0 2px 10px var(--c-sky-text-shadow);
+}
+
+.sky__welcome > * {
+  display: block;
+}
+
+.sky__welcome span {
+  font-size: 0.95rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.sky__welcome strong {
+  margin-top: 0.4rem;
+  font-size: 3.1rem;
+  font-weight: 900;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.sky__welcome em {
+  margin-top: 0.6rem;
+  color: var(--c-ph-gold);
+  font-style: normal;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .sky {
+    --sea-height: 80px;
+  }
+
+  .sky__scene > .sky__cloud {
+    display: none;
+  }
+
+  .sky__sun {
+    top: -6px;
+    left: calc(83% - 66px);
+    width: 132px;
+    height: 132px;
+  }
+
+  /* At this width the picture drops its contrail (sky-plane.svg). */
+  .sky__plane {
+    top: 120px;
+    left: auto;
+    right: 36px;
+    width: 232px;
+  }
+
+  .sky__island {
+    bottom: 70px;
+    left: calc(55% - 161px);
+    width: 323px;
+  }
+
+  .sky__content {
+    grid-template-columns: minmax(0, 440px);
+    justify-content: center;
+    align-content: start;
+    gap: 1.5rem;
+    min-height: 760px;
+    padding: 1.75rem 1rem 8rem;
+  }
+
+  .sky__welcome {
+    padding-top: 0;
+  }
+
+  .sky__welcome strong {
+    font-size: 1.8rem;
+  }
+}

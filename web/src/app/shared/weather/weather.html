@@ -24,9 +24,24 @@
         <option *ngFor="let airport of airports" [value]="airport.icao">{{ airport.name }}</option>
       </datalist>
     </label>
-    <button type="submit" class="universal-submit-btn weather-form__button" [disabled]="weatherLoading()">
-      Get weather
-    </button>
+    <!-- The two buttons wrap together, so "Reload weather" never takes a row of its own. -->
+    <div class="weather-form__actions">
+      <button type="submit" class="universal-submit-btn weather-form__button" [disabled]="weatherLoading()">
+        Get weather &amp; NOTAMs
+      </button>
+      <button
+        type="button"
+        class="weather-link-btn weather-link-btn--end"
+        aria-label="Reload weather"
+        title="Reload weather"
+        *ngIf="weatherShownIcao()"
+        [disabled]="reportsLoading()"
+        (click)="reloadReports()"
+      >
+        <ng-container *ngTemplateOutlet="reloadIcon"></ng-container>
+        <span class="weather-link-btn__text">Reload weather</span>
+      </button>
+    </div>
   </form>
 
   <div class="weather-status" aria-live="polite">
@@ -153,70 +168,170 @@
       </ng-container>
       <ng-template #dash>–</ng-template>
     </article>
-    <article class="weather-report weather-report--wide">
-      <h3>
-        NOTAMs <span class="weather-report__icao">{{ icao }}</span>
-      </h3>
-      <ng-container *ngIf="notamCard() as card">
-        <p class="status-box" *ngIf="card.status === 'loading'">Loading the NOTAMs...</p>
-        <p class="status-box error" *ngIf="card.status === 'error'">{{ card.error }}</p>
-        <ng-container *ngIf="card.data as result">
-          <ng-container *ngIf="result.notams.length; else noNotams">
-            <p class="home-note">
-              {{ result.notams.length }} NOTAM{{ result.notams.length === 1 ? '' : 's' }} in force or upcoming (times in
-              UTC).
-            </p>
-            <div class="weather-notam-columns">
-              <div>
-                <h4>Active ({{ activeNotams().length }})</h4>
-                <ng-container
-                  *ngTemplateOutlet="notamList; context: { $implicit: activeNotams(), empty: 'No active NOTAM.' }"
-                ></ng-container>
-              </div>
-              <div>
-                <h4>Upcoming ({{ upcomingNotams().length }})</h4>
-                <ng-container
-                  *ngTemplateOutlet="notamList; context: { $implicit: upcomingNotams(), empty: 'No upcoming NOTAM.' }"
-                ></ng-container>
-              </div>
-            </div>
+    <article class="weather-report weather-report--wide" id="notams">
+      <div class="weather-report__head">
+        <h3 *ngIf="!pasting(); else pasteTitle">
+          NOTAMs <span class="weather-report__icao">{{ icao }}</span>
+        </h3>
+        <ng-template #pasteTitle>
+          <h3>Paste a NOTAM</h3>
+        </ng-template>
+        <div class="weather-report__tools">
+          <ng-container *ngIf="pasting(); else listTools">
+            <button type="button" class="weather-link-btn" *ngIf="canReadClipboard" (click)="pasteFromClipboard()">
+              Paste
+            </button>
+            <button type="button" class="weather-link-btn" [disabled]="!pasted()" (click)="setPasted('')">Clear</button>
           </ng-container>
-          <ng-template #notamList let-notams let-empty="empty">
-            <p class="weather-report__none" *ngIf="!notams.length">{{ empty }}</p>
-            <ul class="weather-notams" *ngIf="notams.length">
-              <li class="weather-notam" *ngFor="let notam of notams">
-                <div class="weather-notam__head">
-                  <strong>{{ notam.number }}</strong>
-                  <span>
-                    {{ notam.from | date: 'MMM. dd, yyyy HH:mm' : 'UTC' }}Z
-                    <ng-container *ngIf="notam.to"
-                      >to {{ notam.to | date: 'MMM. dd, yyyy HH:mm' : 'UTC' }}Z ({{
-                        formatNotamDuration(notam)
-                      }})</ng-container
-                    >
-                    <ng-container *ngIf="notam.estPerm">{{ notam.estPerm }}</ng-container>
-                  </span>
-                </div>
-                <pre class="weather-report__text">{{ notam.text }}</pre>
-              </li>
-            </ul>
+          <ng-template #listTools>
+            <label class="weather-plain-toggle">
+              <input
+                type="checkbox"
+                class="switch-input"
+                role="switch"
+                [checked]="plainEnglish()"
+                (change)="setPlainEnglish($any($event.target).checked)"
+              />
+              <span>Plain English</span>
+            </label>
           </ng-template>
-          <ng-template #noNotams>
-            <p class="weather-report__none">
-              CAAP AIS lists no NOTAM in force or upcoming for {{ icao }}.
-              <ng-container *ngIf="!icao.startsWith('RP')"
-                >NOTAMs are available for Philippine airports only.</ng-container
-              >
-            </p>
-          </ng-template>
-          <p class="home-note">
-            NOTAMs from the
-            <a href="https://ais.caap.gov.ph/notam-overview" target="_blank" rel="noopener noreferrer"
-              >CAAP Aeronautical Information Service</a
-            >. For information only, not for flight planning: always check the official AIS.
+          <button type="button" class="weather-link-btn" (click)="togglePasting()">
+            {{ pasting() ? 'Back to list' : 'Paste a NOTAM' }}
+          </button>
+          <button
+            type="button"
+            class="weather-link-btn"
+            aria-label="Reload NOTAMs"
+            *ngIf="!pasting()"
+            [disabled]="notamsLoading()"
+            (click)="reloadNotams()"
+          >
+            <ng-container *ngTemplateOutlet="reloadIcon"></ng-container>
+            Reload
+          </button>
+        </div>
+      </div>
+      <ng-container *ngIf="pasting(); else listed">
+        <textarea
+          class="weather-paste__box"
+          rows="8"
+          aria-label="NOTAM to decode"
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+          data-lpignore="true"
+          data-1p-ignore="true"
+          [value]="pasted()"
+          (input)="setPasted($any($event.target).value)"
+        ></textarea>
+        <div aria-live="polite">
+          <p class="status-box error" *ngIf="clipboardRefused()">
+            Your browser did not allow reading the clipboard. Click in the box and press Ctrl+V.
           </p>
+        </div>
+        <ng-container *ngIf="decodedPaste() as plain; else pasteHint">
+          <ng-container *ngTemplateOutlet="plainWarning"></ng-container>
+          <ng-container *ngTemplateOutlet="plainNotam; context: { $implicit: plain }"></ng-container>
         </ng-container>
+        <ng-template #pasteHint>
+          <p class="home-note">
+            Paste or type a NOTAM in the box above. It is read here only: nothing is sent or saved.
+          </p>
+        </ng-template>
       </ng-container>
+      <ng-template #listed>
+        <ng-container *ngIf="notamCard() as card">
+          <p class="status-box" *ngIf="card.status === 'loading'">Loading the NOTAMs...</p>
+          <p class="status-box error" *ngIf="card.status === 'error'">{{ card.error }}</p>
+          <ng-container *ngIf="card.data as result">
+            <ng-container *ngIf="result.notams.length; else noNotams">
+              <ng-container *ngIf="plainEnglish()">
+                <ng-container *ngTemplateOutlet="plainWarning"></ng-container>
+              </ng-container>
+              <p class="home-note">
+                {{ result.notams.length }} NOTAM{{ result.notams.length === 1 ? '' : 's' }} in force or upcoming (times
+                in UTC).
+              </p>
+              <div class="weather-notam-columns">
+                <div>
+                  <h4>Active ({{ activeNotams().length }})</h4>
+                  <ng-container
+                    *ngTemplateOutlet="notamList; context: { $implicit: activeNotams(), empty: 'No active NOTAM.' }"
+                  ></ng-container>
+                </div>
+                <div>
+                  <h4>Upcoming ({{ upcomingNotams().length }})</h4>
+                  <ng-container
+                    *ngTemplateOutlet="notamList; context: { $implicit: upcomingNotams(), empty: 'No upcoming NOTAM.' }"
+                  ></ng-container>
+                </div>
+              </div>
+            </ng-container>
+            <ng-template #notamList let-notams let-empty="empty">
+              <p class="weather-report__none" *ngIf="!notams.length">{{ empty }}</p>
+              <ul class="weather-notams" *ngIf="notams.length">
+                <li class="weather-notam" *ngFor="let notam of notams">
+                  <div class="weather-notam__head">
+                    <strong>{{ notam.number }}</strong>
+                    <span>
+                      {{ notam.from | date: 'MMM. dd, yyyy HH:mm' : 'UTC' }}Z
+                      <ng-container *ngIf="notam.to"
+                        >to {{ notam.to | date: 'MMM. dd, yyyy HH:mm' : 'UTC' }}Z ({{
+                          formatNotamDuration(notam)
+                        }})</ng-container
+                      >
+                      <ng-container *ngIf="notam.estPerm">{{ notam.estPerm }}</ng-container>
+                    </span>
+                  </div>
+                  <ng-container *ngIf="plainEnglish(); else asWritten">
+                    <ng-container
+                      *ngTemplateOutlet="plainNotam; context: { $implicit: decodedNotams().get(notam) }"
+                    ></ng-container>
+                  </ng-container>
+                  <ng-template #asWritten>
+                    <pre class="weather-report__text">{{ notam.text }}</pre>
+                  </ng-template>
+                </li>
+              </ul>
+            </ng-template>
+            <ng-template #noNotams>
+              <p class="weather-report__none">
+                CAAP AIS lists no NOTAM in force or upcoming for {{ icao }}.
+                <ng-container *ngIf="!icao.startsWith('RP')"
+                  >NOTAMs are available for Philippine airports only.</ng-container
+                >
+              </p>
+            </ng-template>
+            <p class="home-note">
+              NOTAMs from the
+              <a href="https://ais.caap.gov.ph/notam-overview" target="_blank" rel="noopener noreferrer"
+                >CAAP Aeronautical Information Service</a
+              >. For information only, not for flight planning: always check the official AIS.
+            </p>
+          </ng-container>
+        </ng-container>
+      </ng-template>
     </article>
   </div>
+
+  <ng-template #reloadIcon>
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M23 4v6h-6M20.5 15a9 9 0 1 1-2.1-9.4L23 10" />
+    </svg>
+  </ng-template>
+  <ng-template #plainWarning>
+    <p class="home-note">Decoded by this website, and may be incomplete. The NOTAM's own text is what counts.</p>
+  </ng-template>
+  <!-- What a NOTAM is about, then what it says; one in the full ICAO form is set out item by item. -->
+  <ng-template #plainNotam let-plain>
+    <div class="weather-plain">
+      <p class="weather-plain__about" *ngIf="plain.about">
+        {{ plain.before.length ? 'About: ' : '' }}{{ plain.about }}
+      </p>
+      <p *ngFor="let item of plain.before">{{ item.label }}: {{ item.value }}</p>
+      <p class="weather-report__text weather-plain__text">{{ plain.text }}</p>
+      <p *ngFor="let item of plain.after">{{ item.label }}: {{ item.value }}</p>
+    </div>
+  </ng-template>
 </section>

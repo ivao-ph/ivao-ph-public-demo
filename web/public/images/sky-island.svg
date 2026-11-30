@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="68" viewBox="1510 40 380 68">
+  <!-- The island of banner-ivao-ph.svg (shallow water, sand, hills, palms), for the sign-in pages' sea. Its waterline is
+       at y=96, 12 units above the bottom edge. -->
+  <ellipse cx="1700" cy="98" rx="190" ry="9" fill="#5fe0d8" opacity="0.5" />
+  <ellipse cx="1700" cy="96" rx="158" ry="5" fill="#f2dfa5" />
+  <path d="M1548 96 C1566 74 1604 62 1642 66 C1670 44 1724 40 1756 62 C1790 64 1822 80 1846 96 Z" fill="#1f9e4a" />
+  <path d="M1600 96 C1620 78 1650 72 1678 76 C1706 58 1748 62 1770 80 C1790 84 1808 90 1822 96 Z" fill="#148a3b" />
+  <path d="M1650 96 C1672 84 1704 80 1730 86 C1744 88 1756 92 1764 96 Z" fill="#0f6e2f" />
+  <g stroke="#6b4a2a" stroke-width="2" stroke-linecap="round" fill="none">
+    <path d="M1626 94 C1628 84 1626 76 1622 70" />
+    <path d="M1704 94 C1702 82 1704 74 1708 66" />
+    <path d="M1796 94 C1794 86 1796 80 1800 74" />
+  </g>
+  <g fill="#0f7a34">
+    <path d="M1622 70 C1612 64 1604 66 1598 72 C1608 68 1614 70 1622 70 Z" />
+    <path d="M1622 70 C1632 62 1642 64 1648 70 C1638 67 1630 68 1622 70 Z" />
+    <path d="M1622 70 C1620 60 1626 56 1632 56 C1628 62 1626 66 1622 70 Z" />
+    <path d="M1708 66 C1698 60 1690 62 1684 68 C1694 64 1700 66 1708 66 Z" />
+    <path d="M1708 66 C1718 58 1728 60 1734 66 C1724 63 1716 64 1708 66 Z" />
+    <path d="M1708 66 C1706 56 1712 52 1718 52 C1714 58 1712 62 1708 66 Z" />
+    <path d="M1800 74 C1792 69 1786 70 1780 75 C1788 72 1794 73 1800 74 Z" />
+    <path d="M1800 74 C1808 67 1816 69 1820 74 C1812 72 1806 72 1800 74 Z" />
+    <path d="M1800 74 C1798 66 1803 63 1808 63 C1805 68 1803 71 1800 74 Z" />
+  </g>
+</svg>

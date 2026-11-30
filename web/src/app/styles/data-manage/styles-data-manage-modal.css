@@ -133,6 +133,61 @@
   gap: 0 1.75rem;
 }
 
+/* A box with an Add button beside it, and the entries added shown as removable chips (Events Creation and Charts). */
+.manage-add-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.manage-add-row .uf-field {
+  flex: 1;
+}
+
+.manage-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.manage-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.4rem 0.15rem 0.7rem;
+  border: 1px solid var(--c-line-soft);
+  border-radius: 999px;
+  background: var(--c-tint-2);
+  color: var(--c-slate-900);
+  font-weight: 600;
+}
+
+.manage-chip__remove {
+  padding: 0 0.3rem;
+  border: 0;
+  background: none;
+  color: var(--c-link);
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.manage-chip__remove:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+@media (max-width: 700px) {
+  .manage-add-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 .manage-modal-actions {
   display: flex;
   align-items: center;

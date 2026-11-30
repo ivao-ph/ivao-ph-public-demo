@@ -16,9 +16,8 @@ import {
 const TRANSITION_ALTITUDE_FT = 18000;
 
 /**
- * The "Online Pilots" and "Online Air Traffic Controllers" sections. Home and Pilot's Lounge show both; ATC Lounge
- * shows the controllers only. The data comes from the shared OnlineTrafficService, so the pages always show the same
- * lists.
+ * The "Online Pilots" and "Online Air Traffic Controllers" sections, shown by Home, Pilot's Lounge and ATC Lounge. The
+ * data comes from the shared OnlineTrafficService, so the pages always show the same lists.
  */
 @Component({
   selector: 'app-online-traffic',
@@ -30,8 +29,8 @@ const TRANSITION_ALTITUDE_FT = 18000;
 export class OnlineTrafficComponent {
   private readonly traffic = inject(OnlineTrafficService);
 
-  /** False leaves out the "Online Pilots" section. */
-  readonly showPilots = input(true);
+  /** Shows the controllers above the pilots (Pilot's Lounge); the pilots come first otherwise. */
+  readonly atcFirst = input(false);
 
   /** IVAO Webeye, the live map the "Track" icons open in a new tab. */
   readonly webeyeUrl = 'https://webeye.ivao.aero/';

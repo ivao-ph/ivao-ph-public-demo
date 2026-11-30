@@ -94,6 +94,14 @@
   margin: 0;
 }
 
+/* The weather lookup's button, with "Reload weather" at the far end of the same row */
+.weather-form__actions {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+
 .weather-status:not(:empty) {
   margin-top: 1rem;
 }
@@ -118,6 +126,19 @@
 .weather-report__icao {
   color: var(--c-ph-red-text);
   font-size: 0.95rem;
+}
+
+.weather-report__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.9rem;
+  margin-bottom: 0.6rem;
+}
+
+.weather-report__head h3 {
+  margin: 0;
 }
 
 .weather-report__text {
@@ -202,6 +223,104 @@
   margin-bottom: 1rem;
 }
 
+/* Small borderless buttons: "Reload weather" in the lookup row, the others in the NOTAM card's heading */
+.weather-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.4rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--c-brand-ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.weather-link-btn:hover:not(:disabled) {
+  background: var(--c-tint-2);
+}
+
+.weather-link-btn:focus-visible {
+  outline: 2px solid var(--c-link);
+  outline-offset: 2px;
+}
+
+.weather-link-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.weather-link-btn svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.weather-link-btn--end {
+  margin-left: auto;
+}
+
+/* "Plain English" switch and the buttons beside it */
+.weather-report__tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.weather-plain-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  color: var(--c-slate-900);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* A NOTAM decoded: what it is about, its items and its text */
+.weather-plain {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.home-section .weather-plain p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.home-section .weather-plain .weather-plain__about {
+  color: var(--c-slate-900);
+  font-weight: 700;
+}
+
+.weather-plain .weather-plain__text {
+  font-family: inherit;
+}
+
+.weather-paste__box {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 0.75rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--c-line-soft);
+  border-radius: 8px;
+  background: var(--c-tint-1);
+  color: var(--c-slate-800);
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 0.95rem;
+  resize: vertical;
+}
+
 /* The card padding sets the space below the last paragraph of a card */
 .home-section .weather-report > p:last-child {
   margin-bottom: 0;
@@ -228,6 +347,20 @@
 @media (max-width: 600px) {
   .home-section h2 {
     font-size: 1.35rem;
+  }
+
+  /* Only the icon, so "Reload weather" fits beside the lookup button */
+  .weather-link-btn--end {
+    padding: 0.4rem;
+  }
+
+  .weather-link-btn--end .weather-link-btn__text {
+    display: none;
+  }
+
+  .weather-link-btn--end svg {
+    width: 1.35rem;
+    height: 1.35rem;
   }
 }
 

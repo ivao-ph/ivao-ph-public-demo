@@ -9,16 +9,19 @@ import { AuthImageDirective } from '../../shared/auth-image';
 import { DATA_MANAGE_MESSAGES } from '../../shared/data-manage-messages';
 import { getLinkHost } from '../../shared/link-url';
 import { PopupMessageComponent } from '../../shared/popup/popup-message';
+import { SceneryImagePosition, sceneryImageStyle } from '../../shared/scenery-image';
 import { SceneryDownload, SceneryLinks, sceneryDownloads } from '../../shared/scenery-simulators';
 import { buildSubmitErrorMessage } from '../../shared/submit-error-utils';
 
 /** A scenery managed on Data Management > Sceneries, as the public API returns it (enabled ones only). */
-interface PublicScenery extends SceneryLinks {
+interface PublicScenery extends SceneryLinks, SceneryImagePosition {
   id: number;
   airport_icao: string;
   airport_name: string;
   note: string | null;
   has_image: boolean;
+  /** The picture fills its 16:9 frame (what does not fit is cut off). */
+  image_auto_fill: boolean;
   updated_at: string;
 }
 
@@ -26,6 +29,8 @@ interface SceneryCard {
   scenery: PublicScenery;
   /** The picture's address ('' when the scenery has none). */
   imageUrl: string;
+  /** How a picture that fills its frame is placed and zoomed (null when the whole picture is shown). */
+  imageStyle: ReturnType<typeof sceneryImageStyle> | null;
   downloads: (SceneryDownload & { host: string })[];
 }
 
@@ -66,12 +71,16 @@ const BLANK_IMAGE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAAL
           @for (card of cards(); track card.scenery.id) {
             <li class="file-item">
               @if (card.imageUrl) {
-                <img
-                  class="scenery-image"
-                  [appAuthSrc]="card.imageUrl"
-                  [appAuthFallback]="blankImage"
-                  [alt]="'Scenery of ' + card.scenery.airport_name"
-                />
+                <div class="scenery-image" [class.scenery-image--fill]="card.imageStyle">
+                  <img
+                    [appAuthSrc]="card.imageUrl"
+                    [appAuthFallback]="blankImage"
+                    [alt]="'Scenery of ' + card.scenery.airport_name"
+                    [style.object-position]="card.imageStyle?.position"
+                    [style.transform-origin]="card.imageStyle?.position"
+                    [style.transform]="card.imageStyle?.transform"
+                  />
+                </div>
               }
               <div class="file-item__text">
                 <h2>{{ card.scenery.airport_icao }} - {{ card.scenery.airport_name }}</h2>
@@ -140,6 +149,7 @@ export class SceneriesComponent implements OnInit {
       imageUrl: scenery.has_image
         ? `${SCENERIES_API}/${scenery.id}/image?v=${encodeURIComponent(scenery.updated_at)}`
         : '',
+      imageStyle: scenery.image_auto_fill ? sceneryImageStyle(scenery) : null,
       downloads: sceneryDownloads(scenery).map((download) => ({ ...download, host: getLinkHost(download.url) })),
     };
   }

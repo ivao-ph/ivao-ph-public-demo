@@ -1,7 +1,9 @@
 [
   {
     "id": 1,
+    "airport_mode": "SINGLE",
     "airport_icao": "RPLC",
+    "airport_icaos": [],
     "chart_name": "RNAV Approach Runway 02L",
     "description": "Instrument approach chart for Clark.",
     "link_url": "https://example.com/charts/rplc-rnav-02l",
@@ -11,7 +13,9 @@
   },
   {
     "id": 2,
+    "airport_mode": "SINGLE",
     "airport_icao": "RPLL",
+    "airport_icaos": [],
     "chart_name": "Airport Diagram",
     "description": "Taxiways, gates and runways of Manila.",
     "link_url": null,
@@ -21,7 +25,9 @@
   },
   {
     "id": 3,
+    "airport_mode": "SINGLE",
     "airport_icao": "RPLL",
+    "airport_icaos": [],
     "chart_name": "ILS Runway 06 Approach",
     "description": "Instrument landing system approach to runway 06.",
     "link_url": null,
@@ -31,7 +37,9 @@
   },
   {
     "id": 4,
+    "airport_mode": "SINGLE",
     "airport_icao": "RPVM",
+    "airport_icaos": [],
     "chart_name": "Airport Diagram",
     "description": "Taxiways, apron and runway of Mactan-Cebu.",
     "link_url": null,
@@ -41,12 +49,29 @@
   },
   {
     "id": 5,
+    "airport_mode": "COUNTRY",
     "airport_icao": null,
+    "airport_icaos": [],
     "chart_name": "Manila FIR Enroute Chart",
     "description": "Airways and reporting points of the Manila FIR.",
     "link_url": null,
     "link_is_pdf": false,
     "file_name": "Manila-FIR-Enroute-Chart.pdf",
     "file_size": 936
+  },
+  {
+    "id": 6,
+    "airport_mode": "MULTIPLE",
+    "airport_icao": null,
+    "airport_icaos": [
+      "RPLC",
+      "RPLL"
+    ],
+    "chart_name": "Visual Reporting Points",
+    "description": "Visual reporting points between Manila and Clark.",
+    "link_url": "https://example.com/charts/rpll-rplc-vrp",
+    "link_is_pdf": false,
+    "file_name": null,
+    "file_size": null
   }
 ]

@@ -39,7 +39,7 @@
 
             <th>
               <button type="button" class="sort-header-button" (click)="toggleSort('airport_icao')">
-                Airport
+                Airports
                 {{ getSortIndicator('airport_icao') }}
               </button>
             </th>
@@ -141,7 +141,7 @@
           <tr *ngFor="let item of pager.slice(filteredCharts)">
             <td>{{ item.id }}</td>
 
-            <td>{{ item.airport_icao || '-' }}</td>
+            <td class="resizable-wrap-column">{{ formatAirports(item) || '-' }}</td>
 
             <td class="resizable-wrap-column">{{ item.chart_name }}</td>
 
@@ -237,9 +237,8 @@
         </label>
 
         <small class="universal-helper-text-gray">
-          The Charts page sends the visitor to this web address when the chart is opened. Only a link to a PDF that this
-          website is able to fetch (checked when you save) also gets a Download button; any other link can only be
-          opened.
+          The visitor is sent to this web address when the chart is opened. Only a link to a PDF that this website is
+          able to fetch (checked when you save) also gets a Download button; any other link can only be opened.
           <ng-container *ngIf="hasSavedFile">Saving a link replaces the stored file.</ng-container>
         </small>
         <small class="uf-error" *ngIf="showInvalid('link_url')">
@@ -263,32 +262,132 @@
       </div>
 
       <div class="manage-modal-field">
-        <label class="uf-field" for="airport_icao" [class.uf-invalid]="showInvalid('airport_icao')">
-          <span>Airport (ICAO)</span>
+        <span class="manage-field-title" id="chart_airports_title">Airports</span>
 
-          <input
-            id="airport_icao"
-            type="text"
-            list="chart-airports"
-            maxlength="4"
-            autocomplete="off"
-            autocapitalize="characters"
-            autocorrect="off"
-            spellcheck="false"
-            formControlName="airport_icao"
-            placeholder=" "
-            (input)="onIcaoInput($any($event.target))"
-          />
-          <datalist id="chart-airports">
-            <option *ngFor="let airport of airports" [value]="airport.icao">{{ airport.name }}</option>
-          </datalist>
-        </label>
+        <div class="manage-source-row" role="radiogroup" aria-labelledby="chart_airports_title">
+          <label class="manage-active">
+            <input type="radio" formControlName="airport_mode" value="SINGLE" />
+            <span>One airport</span>
+          </label>
 
-        <small class="universal-helper-text-gray"
-          >Optional. Leave empty for a chart that belongs to no single airport.</small
-        >
-        <small class="uf-error" *ngIf="showInvalid('airport_icao')">{{ invalidIcaoMessage }}</small>
+          <label class="manage-active">
+            <input type="radio" formControlName="airport_mode" value="MULTIPLE" />
+            <span>Multiple airports</span>
+          </label>
+
+          <label class="manage-active">
+            <input type="radio" formControlName="airport_mode" value="COUNTRY" />
+            <span>Whole country (Philippines)</span>
+          </label>
+        </div>
       </div>
+
+      @switch (airportMode) {
+        @case ('SINGLE') {
+          <div class="manage-modal-field">
+            <label class="uf-field" for="airport_icao" [class.uf-invalid]="showInvalid('airport_icao')">
+              <span>Airport (ICAO)</span>
+
+              <input
+                id="airport_icao"
+                type="text"
+                list="chart-airports"
+                maxlength="4"
+                autocomplete="off"
+                autocapitalize="characters"
+                autocorrect="off"
+                spellcheck="false"
+                formControlName="airport_icao"
+                placeholder=" "
+                (input)="onIcaoInput($any($event.target), 'airport_icao')"
+              />
+            </label>
+
+            <small class="universal-helper-text-gray">
+              @if (chartsPageEnabled) {
+                Optional. Leave empty for a chart that belongs to no single airport.
+              } @else {
+                A chart without an airport is not found by the Charts search, so visitors do not see it. For a chart of
+                every airport, choose Whole country.
+              }
+            </small>
+            <small class="uf-error" *ngIf="showInvalid('airport_icao')">{{ invalidIcaoMessage }}</small>
+          </div>
+        }
+        @case ('MULTIPLE') {
+          <div class="manage-modal-field">
+            <div class="manage-add-row">
+              <label
+                class="uf-field"
+                for="airport_entry"
+                [class.uf-invalid]="showInvalid('airport_entry') || (attemptedSave && airportListError)"
+              >
+                <span>
+                  Airport (ICAO)
+                  <span class="required-mark">*</span>
+                </span>
+
+                <input
+                  id="airport_entry"
+                  type="text"
+                  list="chart-airports"
+                  maxlength="4"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  autocorrect="off"
+                  spellcheck="false"
+                  formControlName="airport_entry"
+                  placeholder=" "
+                  (input)="onIcaoInput($any($event.target), 'airport_entry')"
+                  (keydown.enter)="addAirport($event)"
+                />
+              </label>
+
+              <button
+                type="button"
+                class="universal-button universal-button--edit"
+                [disabled]="airportList.length >= maxAirports"
+                (click)="addAirport()"
+              >
+                Add Airport
+              </button>
+            </div>
+
+            @if (airportList.length > 0) {
+              <ul class="manage-chips" aria-label="Airports of the chart">
+                @for (icao of airportList; track icao) {
+                  <li class="manage-chip">
+                    {{ icao }}
+                    <button
+                      type="button"
+                      class="manage-chip__remove"
+                      [attr.aria-label]="'Remove ' + icao"
+                      (click)="removeAirport(icao)"
+                    >
+                      &times;
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+
+            <small class="universal-helper-text-gray">
+              Type an airport and press Add Airport (or Enter). Up to {{ maxAirports }} airports.
+            </small>
+            <small class="uf-error" *ngIf="showInvalid('airport_entry')">{{ invalidIcaoMessage }}</small>
+            <small class="uf-error" *ngIf="attemptedSave && airportListError">{{ noAirportMessage }}</small>
+          </div>
+        }
+        @default {
+          <small class="universal-helper-text-gray">
+            The chart is listed for every Philippine airport (ICAO codes starting with RP), for example RPLL and RPVM.
+          </small>
+        }
+      }
+
+      <datalist id="chart-airports">
+        <option *ngFor="let airport of airports" [value]="airport.icao">{{ airport.name }}</option>
+      </datalist>
 
       <div class="manage-modal-field">
         <label class="uf-field" for="description">
@@ -296,7 +395,7 @@
 
           <textarea id="description" maxlength="1000" formControlName="description" placeholder=" "></textarea>
         </label>
-        <small class="universal-helper-text-gray">Optional. Shown under the chart name on the Charts page.</small>
+        <small class="universal-helper-text-gray">Optional. Shown under the chart name on the website.</small>
       </div>
 
       <div class="manage-toggle-row">

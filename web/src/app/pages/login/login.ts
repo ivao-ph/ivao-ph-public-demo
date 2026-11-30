@@ -7,14 +7,15 @@ import { Router, RouterLink } from '@angular/router';
 import { TimeoutError, finalize, timeout } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { PlaceholderBannerComponent } from '../../placeholders/banner/placeholder-banner';
 import { AdminAuthService } from '../../services/admin-auth.service';
+import { BoardingPassComponent } from '../../shared/boarding-pass/boarding-pass';
 import {
   getServerStatusMessage,
   NETWORK_UNAVAILABLE_MESSAGE,
   NOT_FOUND_MESSAGE,
 } from '../../shared/submit-error-utils';
 import { PopupMessageComponent } from '../../shared/popup/popup-message';
+import { SkyBackdropComponent } from '../../shared/sky-backdrop/sky-backdrop';
 
 const BASIC_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PASSWORD_NOT_SET_CODE = 'PASSWORD_NOT_SET';
@@ -28,7 +29,14 @@ const PASSWORD_NOT_VERIFIED_MESSAGE = environment.forgotPasswordEnabled
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [PopupMessageComponent, CommonModule, ReactiveFormsModule, RouterLink, PlaceholderBannerComponent],
+  imports: [
+    PopupMessageComponent,
+    CommonModule,
+    ReactiveFormsModule,
+    RouterLink,
+    SkyBackdropComponent,
+    BoardingPassComponent,
+  ],
   templateUrl: './login.html',
   styleUrl: './login.css',
 })

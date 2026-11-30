@@ -8,6 +8,7 @@ import { environment } from '../../../environments/environment';
 import { getAuthHeader } from '../../app';
 import { PlaceholderBannerComponent } from '../../placeholders/banner/placeholder-banner';
 import { PopupMessageComponent } from '../../shared/popup/popup-message';
+import { IMAGE_SHRINK_FAILED_MESSAGE, shrinkImage } from '../../shared/shrink-image';
 import { NETWORK_UNAVAILABLE_MESSAGE, getServerStatusMessage } from '../../shared/submit-error-utils';
 import { UploadRules, getUploadFileError } from '../../shared/upload-files';
 
@@ -46,6 +47,8 @@ export class UploadFilePageComponent implements OnInit {
   private file: File | null = null;
   /** The rules of this upload (what the server told us), so a wrong file is caught before it is sent. */
   private rules: Pick<UploadRules, 'extensions' | 'maxBytes' | 'typeMessage' | 'sizeMessage'> | null = null;
+  /** A picture over this size is reduced to it before it is sent; null when this upload takes files as they are. */
+  private shrinkToBytes: number | null = null;
 
   async ngOnInit(): Promise<void> {
     this.titleService.setTitle('IVAO Philippines - Upload File');
@@ -65,17 +68,20 @@ export class UploadFilePageComponent implements OnInit {
           max_bytes?: number;
           type_error?: string;
           size_error?: string;
+          shrinks_images?: boolean;
         }>(`${UPLOAD_SESSIONS_API}/${encodeURIComponent(this.token)}`, { headers: this.headers }),
       );
       if (info.status === 'WAITING') {
         this.fieldLabel.set(info.label || 'File');
         this.uploadAccept.set(info.accept ?? '');
         this.uploadHelperText.set(info.helper_text ?? '');
+        this.shrinkToBytes = info.shrinks_images ? (info.max_bytes ?? null) : null;
         this.rules = {
           extensions: (info.accept ?? '')
             .split(',')
             .map((extension) => extension.replace('.', '').trim().toLowerCase()),
-          maxBytes: info.max_bytes ?? Number.MAX_SAFE_INTEGER,
+          // A picture that gets reduced may be of any size.
+          maxBytes: (this.shrinkToBytes ? undefined : info.max_bytes) ?? Number.MAX_SAFE_INTEGER,
           typeMessage: info.type_error ?? 'This file type is not accepted.',
           sizeMessage: info.size_error ?? 'This file is too large.',
         };
@@ -111,8 +117,18 @@ export class UploadFilePageComponent implements OnInit {
     this.errorMessage.set('');
     this.sendError.set('');
     this.state.set('uploading');
+    let upload: File = this.file;
+    if (this.shrinkToBytes && upload.size > this.shrinkToBytes) {
+      const reduced = await shrinkImage(upload, this.shrinkToBytes);
+      if (!reduced) {
+        this.errorMessage.set(IMAGE_SHRINK_FAILED_MESSAGE);
+        this.state.set('ready');
+        return;
+      }
+      upload = reduced;
+    }
     const formData = new FormData();
-    formData.append('file', this.file);
+    formData.append('file', upload);
     try {
       await firstValueFrom(
         this.http.post(`${UPLOAD_SESSIONS_API}/${encodeURIComponent(this.token)}/file`, formData, {

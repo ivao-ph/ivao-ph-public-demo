@@ -28,7 +28,8 @@ export const DATA_MANAGE_PAGE_TITLES: Readonly<Record<string, PageTitleEntry>> =
   CHARTS: {
     title: 'Charts',
     subtitle: '',
-    description: 'Upload the airport charts (PDF) shown on the public Charts page, and choose which are shown.',
+    description:
+      "Upload the airport charts (PDF) found by the Charts search of the Pilot's Lounge and ATC Lounge, and choose which are shown.",
     tabTitle: 'IVAO Philippines - Manage Charts',
   },
   COUNTRIES: {

@@ -81,10 +81,20 @@ export interface ModelForecast {
 const WEATHER_API = `${environment.apiUrl.replace(/\/$/, '')}/weather`;
 const ICAO_PATTERN = /^[A-Z]{4}$/;
 const WEATHER_UNAVAILABLE_MESSAGE = 'The weather is not available right now. Please try again in a few moments.';
+const PLAIN_ENGLISH_KEY = 'ivao_notam_plain_english_v1';
+
+function readPlainEnglish(): boolean {
+  try {
+    return localStorage.getItem(PLAIN_ENGLISH_KEY) === 'true';
+  } catch {
+    // Storage unavailable: start with the NOTAMs as written.
+    return false;
+  }
+}
 
 /**
- * The Weather & NOTAMs lookup, shared by every page that shows it (Home and Pilot's Lounge): the airport typed and
- * the cards loaded on one page are the ones shown on the other.
+ * The Weather & NOTAMs lookup, shared by every page that shows it (Pilot's Lounge and ATC Lounge): the airport typed,
+ * the cards loaded, the "Plain English" switch and the pasted NOTAM on one page are the ones shown on the other.
  */
 @Injectable({ providedIn: 'root' })
 export class WeatherService {
@@ -102,12 +112,31 @@ export class WeatherService {
   /** The NOTAMs already in force and the ones that start later, shown as two separate lists. */
   readonly activeNotams = computed(() => this.notamCard().data?.notams.filter((n) => n.status === 'active') ?? []);
   readonly upcomingNotams = computed(() => this.notamCard().data?.notams.filter((n) => n.status === 'upcoming') ?? []);
-  /** True while any of the cards is still loading (the button stays disabled). */
-  readonly loading = computed(
+  /** True while the METAR, TAF or model forecast is loading ("Reload weather" stays disabled). */
+  readonly reportsLoading = computed(
     () =>
       this.shownIcao() !== '' &&
-      [this.metarCard(), this.tafCard(), this.modelCard(), this.notamCard()].some((card) => card.status === 'loading'),
+      [this.metarCard(), this.tafCard(), this.modelCard()].some((card) => card.status === 'loading'),
   );
+  /** True while the NOTAMs are loading ("Reload NOTAMs" stays disabled). */
+  readonly notamsLoading = computed(() => this.shownIcao() !== '' && this.notamCard().status === 'loading');
+  /** True while any of the cards is still loading (the lookup button stays disabled). */
+  readonly loading = computed(() => this.reportsLoading() || this.notamsLoading());
+  /** Whether the listed NOTAMs are shown decoded. Off at first, and remembered in this browser. */
+  readonly plainEnglish = signal(readPlainEnglish());
+  /** Whether the "Paste a NOTAM" box is open. */
+  readonly pasting = signal(false);
+  /** What is in that box. Kept only while the site is open: never sent or saved. */
+  readonly pasted = signal('');
+
+  setPlainEnglish(on: boolean): void {
+    this.plainEnglish.set(on);
+    try {
+      localStorage.setItem(PLAIN_ENGLISH_KEY, String(on));
+    } catch {
+      // Storage unavailable: the choice applies until the page is reloaded.
+    }
+  }
 
   /** Keeps the code to letters (ICAO codes have no digits or spaces), in capitals, at most 4 of them. */
   setIcaoFromInput(input: HTMLInputElement): void {
@@ -123,6 +152,8 @@ export class WeatherService {
   fetch(): void {
     const icao = this.icao();
     this.shownIcao.set('');
+    // Asking for an airport leads back to its reports.
+    this.pasting.set(false);
 
     if (!ICAO_PATTERN.test(icao)) {
       this.error.set('Enter a 4-letter airport ICAO code, for example RPLL.');
@@ -136,9 +167,33 @@ export class WeatherService {
     this.notamCard.set(loadingCard());
     this.shownIcao.set(icao);
 
+    this.loadReports(icao);
+    this.loadNotams(icao);
+  }
+
+  /** Loads the METAR, TAF and model forecast of the airport shown again; the NOTAMs stay as they are. */
+  reloadReports(): void {
+    const icao = this.shownIcao();
+    if (icao && !this.reportsLoading()) {
+      this.loadReports(icao);
+    }
+  }
+
+  /** Loads the NOTAMs of the airport shown again; the weather stays as it is. */
+  reloadNotams(): void {
+    const icao = this.shownIcao();
+    if (icao && !this.notamsLoading()) {
+      this.loadNotams(icao);
+    }
+  }
+
+  private loadReports(icao: string): void {
     this.loadCard<AirportReport>(icao, 'metar', this.metarCard);
     this.loadCard<AirportReport>(icao, 'taf', this.tafCard);
     this.loadCard<AirportModelForecast>(icao, 'model', this.modelCard);
+  }
+
+  private loadNotams(icao: string): void {
     this.loadCard<AirportNotams>(icao, 'notam', this.notamCard);
   }
 
@@ -147,6 +202,8 @@ export class WeatherService {
     part: 'metar' | 'taf' | 'model' | 'notam',
     card: WritableSignal<WeatherCard<T>>,
   ): void {
+    // On a reload the data already shown stays on screen until the answer arrives, so the page does not jump.
+    card.update((current) => ({ status: 'loading', data: current.data, error: '' }));
     this.http
       .get<T>(`${WEATHER_API}/${icao}/${part}`, { headers: new HttpHeaders({ Authorization: getAuthHeader() }) })
       .subscribe({

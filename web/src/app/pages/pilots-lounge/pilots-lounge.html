@@ -7,8 +7,8 @@
       <a href="#charts" (click)="scrollToSection($event, 'charts')">Charts</a>
       <a href="#weather" (click)="scrollToSection($event, 'weather')">Weather &amp; NOTAMs</a>
       <a href="#airport-parking" (click)="scrollToSection($event, 'airport-parking')">Airport Parking</a>
-      <a href="#online-pilots" (click)="scrollToSection($event, 'online-pilots')">Online Pilots</a>
       <a href="#online-atc" (click)="scrollToSection($event, 'online-atc')">Online Air Traffic Controllers</a>
+      <a href="#online-pilots" (click)="scrollToSection($event, 'online-pilots')">Online Pilots</a>
     </nav>
 
     <section class="home-section" id="flight-plan" aria-labelledby="flight-plan-title">
@@ -160,6 +160,6 @@
 
     <app-parking-search></app-parking-search>
 
-    <app-online-traffic></app-online-traffic>
+    <app-online-traffic [atcFirst]="true"></app-online-traffic>
   </div>
 </section>

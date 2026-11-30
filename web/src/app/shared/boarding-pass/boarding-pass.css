@@ -1,0 +1,238 @@
+:host {
+  --sub-size: 0.9rem;
+  position: relative;
+  display: grid;
+  grid-template: auto auto / minmax(0, 1fr);
+}
+
+:host(.pass--one-line) {
+  margin-top: calc(var(--sub-size) * 1.45);
+}
+
+/* The shadow sits behind the two pieces; an outer shadow never paints inside its box, so the glass stays clear. */
+:host::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  grid-area: 1 / 1 / 3 / 2;
+  border-radius: 20px;
+  box-shadow: 0 24px 60px var(--c-pass-shadow);
+}
+
+/* Once the strip is cut off, the shadow stays with the upper piece only. */
+:host([data-cut])::before {
+  grid-area: 1 / 1 / 2 / 2;
+  border-radius: 20px 20px 0 0;
+}
+
+.pass__top,
+.pass__tear {
+  position: relative;
+  overflow: hidden;
+  background: var(--c-pass-glass);
+  backdrop-filter: blur(14px);
+}
+
+/* The masks cut real holes where the strip tears off, so the sky shows through the notches. */
+.pass__top {
+  border-radius: 20px 20px 0 0;
+  mask:
+    radial-gradient(circle 13px at 0 100%, transparent 96%, #000) left top / 51% 100% no-repeat,
+    radial-gradient(circle 13px at 100% 100%, transparent 96%, #000) right top / 51% 100% no-repeat;
+}
+
+/* The tear-off strip: one link to the Home page. The barcode spans the whole card (its blank margins are part of the
+   drawing): the wider it is, the easier it scans. */
+.pass__tear {
+  display: block;
+  padding: 0.85rem 0 0.65rem;
+  border-top: 2px dashed var(--c-line);
+  border-radius: 0 0 20px 20px;
+  text-align: center;
+  text-decoration: none;
+  mask:
+    radial-gradient(circle 13px at 0 0, transparent 96%, #000) left top / 51% 100% no-repeat,
+    radial-gradient(circle 13px at 100% 0, transparent 96%, #000) right top / 51% 100% no-repeat;
+  /* For the cut effects below. Shorter than the delay before Home opens, so the pieces are seen where they land. */
+  animation: 220ms ease-out forwards;
+}
+
+/* The strip drops, slightly askew like torn paper. */
+:host([data-cut='drop']) .pass__tear {
+  animation-name: pass-drop;
+}
+
+/* The right end tears loose first: the strip swings down from its left corner. */
+:host([data-cut='swing']) .pass__tear {
+  transform-origin: bottom left;
+  animation-name: pass-swing;
+}
+
+/* Comes loose, then leaves like a departing plane: nose up, away to the right and out of sight. */
+:host([data-cut='takeoff']) .pass__tear {
+  animation-name: pass-takeoff;
+}
+
+@keyframes pass-drop {
+  to {
+    transform: translateY(80px) rotate(3deg);
+  }
+}
+
+@keyframes pass-swing {
+  70% {
+    transform: rotate(14deg);
+  }
+
+  to {
+    transform: translateY(6px) rotate(11deg);
+  }
+}
+
+@keyframes pass-takeoff {
+  35% {
+    transform: translateY(56px) rotate(2deg);
+    opacity: 1;
+    animation-timing-function: ease-in;
+  }
+
+  to {
+    transform: translate(75%, 0) rotate(-18deg) scale(0.35);
+    opacity: 0;
+  }
+}
+
+.pass__tear:hover,
+.pass__tear:focus-visible {
+  background: var(--c-tint-2);
+}
+
+/* Drawn inside the strip: the mask would hide an outline around it. */
+.pass__tear:focus-visible {
+  outline: 2px solid var(--c-link);
+  outline-offset: -6px;
+}
+
+.pass__strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  height: 58px;
+  padding: 0 1.75rem;
+  background: var(--c-brand);
+  color: #ffffff;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.pass__title {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.pass__title img {
+  width: 36px;
+  height: 36px;
+}
+
+.pass__kind {
+  color: var(--c-ph-gold);
+  font-size: 0.75rem;
+  letter-spacing: 0.28em;
+}
+
+.pass__flag {
+  height: 4px;
+  background: linear-gradient(90deg, var(--c-ph-blue) 0 33.34%, var(--c-ph-red) 33.34% 66.67%, var(--c-ph-gold) 66.67%);
+}
+
+.pass__body {
+  padding: 1.35rem 2rem 1.6rem;
+}
+
+.pass__heading {
+  margin: 0;
+  color: var(--c-slate-900);
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.pass__subtitle {
+  margin: 0.4rem 0 0;
+  color: var(--c-slate-500);
+  font-size: var(--sub-size);
+  line-height: 1.45;
+}
+
+/* A scanner needs dark bars on white, so the barcode stays black on white in Dark mode too. Its edges are kept sharp:
+   smoothed bars this narrow cannot be read on screens without display scaling. */
+.pass__barcode {
+  display: block;
+  width: 100%;
+  height: 48px;
+  padding-block: 4px;
+  background: #ffffff;
+  fill: #000000;
+  shape-rendering: crispEdges;
+}
+
+.pass__code {
+  display: block;
+  margin-top: 0.3rem;
+  color: var(--c-slate-500);
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.3em;
+}
+
+@media (max-width: 700px) {
+  .pass__strip {
+    padding: 0 1.1rem;
+    font-size: 0.85rem;
+  }
+
+  .pass__kind {
+    font-size: 0.65rem;
+    letter-spacing: 0.14em;
+  }
+
+  .pass__body {
+    padding: 1.25rem 1.25rem 1.5rem;
+  }
+}
+
+/* The header stays on one line on narrow phones. */
+@media (max-width: 375px) {
+  .pass__strip {
+    gap: 0.5rem;
+    padding: 0 0.85rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.03em;
+  }
+
+  .pass__title {
+    gap: 0.5rem;
+  }
+
+  .pass__title img {
+    width: 28px;
+    height: 28px;
+  }
+
+  .pass__kind {
+    font-size: 0.58rem;
+    letter-spacing: 0.08em;
+  }
+}
+
+/* Smaller subtitles on the narrowest phones keep their line counts (one on Log In, two elsewhere). */
+@media (max-width: 340px) {
+  :host {
+    --sub-size: 0.76rem;
+  }
+}

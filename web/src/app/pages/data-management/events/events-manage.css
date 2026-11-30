@@ -244,66 +244,24 @@
   gap: 0.85rem;
 }
 
-.events-airport-add {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-}
-
-.events-airport-add .uf-field {
-  flex: 1;
-}
-
 /* Larger up/down arrows of the number box (Chrome / Edge / Safari): easier to hit with a finger or mouse. */
-.events-airport-add input[type='number']::-webkit-inner-spin-button {
+.manage-add-row input[type='number']::-webkit-inner-spin-button {
   width: 2rem;
   height: 2.25rem;
   cursor: pointer;
 }
 
-.events-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.events-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.15rem 0.4rem 0.15rem 0.7rem;
-  border: 1px solid var(--c-line-soft);
-  border-radius: 999px;
-  background: var(--c-tint-2);
-  color: var(--c-slate-900);
-  font-weight: 600;
-}
-
-.events-chip__remove,
 .events-link-button {
+  padding: 0;
   border: 0;
   background: none;
   color: var(--c-link);
   font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
   cursor: pointer;
 }
 
-.events-chip__remove {
-  padding: 0 0.3rem;
-  font-size: 1.1rem;
-  line-height: 1;
-}
-
-.events-link-button {
-  padding: 0;
-  font-weight: 600;
-  text-decoration: underline;
-}
-
-.events-chip__remove:disabled,
 .events-link-button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
@@ -323,10 +281,5 @@
 @media (max-width: 700px) {
   .events-datetime-row {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .events-airport-add {
-    flex-direction: column;
-    align-items: stretch;
   }
 }

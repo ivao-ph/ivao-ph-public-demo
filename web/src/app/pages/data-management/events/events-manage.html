@@ -362,7 +362,7 @@
           </div>
 
           <div class="manage-modal-field" [class.discord-off]="!remindersEnabled">
-            <div class="events-airport-add">
+            <div class="manage-add-row">
               <label class="uf-field" for="discord_custom_minutes">
                 <span>Custom time (minutes before the start)</span>
 
@@ -392,13 +392,13 @@
             </div>
 
             @if (discordCustomOffsets.length > 0) {
-              <ul class="events-chips" aria-label="Custom reminder times">
+              <ul class="manage-chips" aria-label="Custom reminder times">
                 @for (minutes of discordCustomOffsets; track minutes) {
-                  <li class="events-chip">
+                  <li class="manage-chip">
                     {{ offsetLabel(minutes) }}
                     <button
                       type="button"
-                      class="events-chip__remove"
+                      class="manage-chip__remove"
                       [disabled]="!remindersEnabled"
                       [attr.aria-label]="'Remove ' + offsetLabel(minutes)"
                       (click)="toggleDiscordOffset(minutes, false)"
@@ -873,7 +873,7 @@
           }
           @case ('MULTIPLE') {
             <div class="manage-modal-field">
-              <div class="events-airport-add">
+              <div class="manage-add-row">
                 <label
                   class="uf-field"
                   for="airport_entry"
@@ -908,13 +908,13 @@
               </div>
 
               @if (airportList.length > 0) {
-                <ul class="events-chips" aria-label="Airports of the event">
+                <ul class="manage-chips" aria-label="Airports of the event">
                   @for (icao of airportList; track icao) {
-                    <li class="events-chip">
+                    <li class="manage-chip">
                       {{ icao }}
                       <button
                         type="button"
-                        class="events-chip__remove"
+                        class="manage-chip__remove"
                         [disabled]="detailsLocked"
                         [attr.aria-label]="'Remove ' + icao"
                         (click)="removeAirport(icao)"

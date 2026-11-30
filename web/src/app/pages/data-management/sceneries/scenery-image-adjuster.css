@@ -1,0 +1,77 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 24rem;
+}
+
+.adjuster__frame {
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  background: var(--c-tint-2);
+}
+
+.adjuster__frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Dragging in the frame moves the picture, so a swipe there does not scroll the window. */
+.adjuster__frame--fill {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.adjuster__frame--fill:active {
+  cursor: grabbing;
+}
+
+.adjuster__frame--fill:focus-visible {
+  outline: 3px solid var(--c-link);
+  outline-offset: 2px;
+}
+
+.adjuster__frame--fill img {
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.adjuster__zoom {
+  display: flex;
+  /* The modal's forms stack a label over its field; here the slider sits beside it. */
+  flex-direction: row;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--c-slate-700);
+  font-size: 0.9rem;
+}
+
+.adjuster__zoom input {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.adjuster__zoom input:disabled {
+  cursor: not-allowed;
+}
+
+.adjuster__reset {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--c-link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.adjuster__reset:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

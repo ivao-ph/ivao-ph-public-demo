@@ -1,4 +1,4 @@
-/** An airport offered in the weather and charts lookups (Home and Pilot's Lounge). */
+/** An airport offered in the weather and charts lookups (Pilot's Lounge and ATC Lounge). */
 export interface PhilippineAirport {
   readonly icao: string;
   readonly name: string;

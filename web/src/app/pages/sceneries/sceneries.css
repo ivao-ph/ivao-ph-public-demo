@@ -8,9 +8,20 @@
   width: 16rem;
   max-width: 100%;
   aspect-ratio: 16 / 9;
-  object-fit: contain;
+  overflow: hidden;
   border-radius: 6px;
   background: var(--c-tint-2);
+}
+
+.scenery-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.scenery-image--fill img {
+  object-fit: cover;
 }
 
 .scenery-links {

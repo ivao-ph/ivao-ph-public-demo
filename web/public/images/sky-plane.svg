@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="290" height="58" viewBox="-170 -12 290 58">
+  <!-- The Airbus A320 of banner-ivao-ph.svg with its contrail in the flag colors, for the sign-in pages' sky. -->
+  <style>
+    /* Shown small (narrow screens), the plane flies without its contrail, which would run through the welcome text. */
+    @media (max-width: 300px) {
+      .contrail {
+        display: none;
+      }
+    }
+  </style>
+  <defs>
+    <linearGradient id="trail" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="-170" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.35" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-5)">
+    <g class="contrail">
+      <rect x="-170" y="11" width="168" height="18" fill="url(#trail)" />
+      <g stroke-width="2.4" stroke-linecap="round" fill="none" opacity="0.9">
+        <path d="M-6 15 H-110" stroke="#0038a8" />
+        <path d="M-6 20 H-110" stroke="#ce1126" />
+        <path d="M-6 25 H-110" stroke="#fcd116" />
+      </g>
+    </g>
+    <!-- tail fin and stabilizer -->
+    <path d="M6 12 L-8 -10 L8 -10 L28 11 Z" fill="#0033a0" />
+    <path d="M-2 -2 C4 -4 10 -2 13 3 C7 4 1 3 -2 -2 Z" fill="#ce1126" />
+    <circle cx="9" cy="-3" r="3" fill="#ffffff" />
+    <path d="M6 17 L-6 23 L10 23 L26 18 Z" fill="#c4cfe3" />
+    <!-- fuselage -->
+    <path d="M0 18 C0 10 6 8 14 8 L94 8 C104 8 112 12 116 17 C112 23 104 27 94 27 L14 27 C6 27 0 25 0 18 Z" fill="#ffffff" />
+    <path d="M2 22 L114 22 C110 26 102 27 94 27 L14 27 C6 27 2 25 2 22 Z" fill="#d6deee" />
+    <path d="M6 21 L112 21" stroke="#0033a0" stroke-width="1.6" fill="none" />
+    <!-- cockpit and windows -->
+    <path d="M98 11 C104 11 110 13 113 16 L98 16 Z" fill="#1d2a44" />
+    <g fill="#1d2a44">
+      <circle cx="24" cy="15" r="1.1" /><circle cx="31" cy="15" r="1.1" /><circle cx="38" cy="15" r="1.1" />
+      <circle cx="45" cy="15" r="1.1" /><circle cx="52" cy="15" r="1.1" /><circle cx="59" cy="15" r="1.1" />
+      <circle cx="66" cy="15" r="1.1" /><circle cx="73" cy="15" r="1.1" /><circle cx="80" cy="15" r="1.1" />
+      <circle cx="87" cy="15" r="1.1" />
+    </g>
+    <!-- wing with sharklet and engine -->
+    <path d="M52 22 L84 41 L74 41 L40 24 Z" fill="#b9c5dc" />
+    <path d="M84 41 L87 36 L86 42 Z" fill="#ce1126" />
+    <ellipse cx="68" cy="31" rx="9" ry="4" fill="#ffffff" stroke="#8d9bb8" stroke-width="0.8" />
+    <ellipse cx="60" cy="31" rx="2.2" ry="3.4" fill="#0033a0" />
+  </g>
+</svg>

@@ -5,9 +5,7 @@ import { Subscription } from 'rxjs';
 import { getAuthHeader } from '../app';
 import { AIRPORT_CHARTS, AirportChart, CHART_TYPES, ChartType } from '../shared/chart-search/philippine-charts';
 import { PHILIPPINE_AIRPORTS } from '../shared/philippine-airports';
-import { CHARTS_API, PublicChart } from '../shared/public-charts';
-
-const PHILIPPINE_ICAO_PATTERN = /^RP[A-Z]{2}$/;
+import { CHARTS_API, PHILIPPINE_ICAO_PATTERN, PublicChart, chartCoversAirport } from '../shared/public-charts';
 
 /** The charts of one type, as listed in the Charts search results. */
 export interface ChartGroup {
@@ -16,8 +14,8 @@ export interface ChartGroup {
 }
 
 /**
- * What the Charts page holds for the airport searched: 'available' charts of that airport, only 'others' (charts, but
- * none of that airport), 'none' at all, or 'unknown' when that could not be checked.
+ * What the website's charts hold for the airport searched: 'available' charts that cover that airport, only 'others'
+ * (charts, but none for that airport), 'none' at all, or 'unknown' when that could not be checked.
  */
 export type ChartsPageState = 'checking' | 'available' | 'others' | 'none' | 'unknown';
 
@@ -36,6 +34,8 @@ export class ChartSearchService {
   /** The airport the results belong to; empty until a search is done. */
   readonly shownIcao = signal('');
   readonly chartsPage = signal<ChartsPageState>('checking');
+  /** The charts of Data Management > Charts that cover the airport searched. */
+  readonly foundCharts = signal<readonly PublicChart[]>([]);
 
   /** The charts kept on this site for the airport searched, grouped by type. Empty when there are none. */
   readonly chartGroups = computed<readonly ChartGroup[]>(() => {
@@ -75,17 +75,20 @@ export class ChartSearchService {
     this.checkChartsPage(icao);
   }
 
-  /** Looks up what the Charts page holds for an airport. */
+  /** Looks up the website's charts for an airport. */
   private checkChartsPage(icao: string): void {
     // The answer for an earlier search must not replace the answer for this one.
     this.chartsPageRequest?.unsubscribe();
     this.chartsPage.set('checking');
+    this.foundCharts.set([]);
     this.chartsPageRequest = this.http
       .get<PublicChart[]>(CHARTS_API, { headers: new HttpHeaders({ Authorization: getAuthHeader() }) })
       .subscribe({
         next: (rows) => {
           const charts = Array.isArray(rows) ? rows : [];
-          if (charts.some((chart) => chart.airport_icao === icao)) {
+          const found = charts.filter((chart) => chartCoversAirport(chart, icao));
+          this.foundCharts.set(found);
+          if (found.length > 0) {
             this.chartsPage.set('available');
           } else {
             this.chartsPage.set(charts.length > 0 ? 'others' : 'none');
