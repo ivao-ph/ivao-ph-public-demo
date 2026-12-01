@@ -160,5 +160,10 @@ export const routes: Routes = [
     data: { manageCode: 'SCENERIES' },
   },
 
+  {
+    path: 'todo-list',
+    loadComponent: () => import('./pages/todo-list/todo-list').then((m) => m.TodoListComponent),
+  },
+
   { path: '**', redirectTo: 'home' },
 ];
