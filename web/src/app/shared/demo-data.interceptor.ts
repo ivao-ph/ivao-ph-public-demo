@@ -2,6 +2,7 @@ import { HttpErrorResponse, HttpEvent, HttpHeaders, HttpInterceptorFn, HttpRespo
 import { Observable, catchError, filter, forkJoin, from, map, of, shareReplay, switchMap, throwError } from 'rxjs';
 
 import { environment } from '../../environments/environment';
+import { AtcLookupResult } from './atc-lookup-format';
 import { AirportPosition, PHILIPPINE_AIRPORTS } from './demo-airport-positions';
 
 /**
@@ -20,6 +21,8 @@ import { AirportPosition, PHILIPPINE_AIRPORTS } from './demo-airport-positions';
  *  - `/event-approvals`: the demo user is shown as an event approver, with dummy notifications from
  *    `public/demo/event-approvals.json`. Approve and Dismiss only remove the notification until the page
  *    is reloaded.
+ *  - `/atc-lookup` (ATC Session Lookup, open to guests in the demo): made-up results from
+ *    `public/demo/atc-lookup.json`; nothing is asked from IVAO (that needs a secret key).
  *  - `/manage-integrations`: empty settings (an admin page, which the demo user cannot open).
  *  - `/pilots/online` and `/atc/online`: the live IVAO feed, read straight from the browser (the
  *    feed allows cross-origin requests) and reshaped the way the real backend does.
@@ -59,6 +62,7 @@ const EVENTS_FILE = 'demo/events.json';
 const MEMBERS_FILE = 'demo/members.json';
 const SIMBRIEF_FILE = 'demo/simbrief.json';
 const APPROVALS_FILE = 'demo/event-approvals.json';
+const ATC_LOOKUP_FILE = 'demo/atc-lookup.json';
 const EMPTY_INTEGRATIONS = { discord_webhook_url: '', facebook_page_id: '', facebook_page_access_token: '' };
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PHILIPPINE_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -602,6 +606,54 @@ function pickFlightPlan(plans: unknown, lookup: string): unknown {
   return plans[sum % plans.length];
 }
 
+/** A dummy record of the lookup: the session time counts back from now, so it never goes stale. */
+interface DemoLookup extends Omit<AtcLookupResult, 'status' | 'lastAtcSession'> {
+  lastAtcSession: { callsign: string; hours_ago: number; duration_minutes: number | null } | null;
+}
+
+/**
+ * The lookup answer for the typed VIDs. A VID of a dummy record gets that record. Any other 6-digit VID (IVAO's length)
+ * gets the dates and session of one of them, without a name, since it may be a real person's VID; anything else has
+ * "no IVAO account".
+ */
+function buildAtcLookup(snapshot: unknown, vids: readonly string[]): { rows: AtcLookupResult[] } {
+  if (!Array.isArray(snapshot) || snapshot.length === 0) {
+    throw new Error('Unexpected lookup file');
+  }
+  const records = snapshot as DemoLookup[];
+  const now = Date.now();
+  const rows = vids.map((vid): AtcLookupResult => {
+    const known = records.find((record) => record.vid === vid);
+    if (!known && !/^\d{6}$/.test(vid)) {
+      return {
+        vid,
+        status: 'not-found',
+        name: null,
+        nameSource: null,
+        ivaoMemberSince: null,
+        listedSince: null,
+        lastAtcSession: null,
+      };
+    }
+    const sum = [...vid].reduce((total, digit) => total + Number(digit), 0);
+    const record = known ?? { ...records[sum % records.length], name: null, nameSource: null, listedSince: null };
+    const session = record.lastAtcSession;
+    const start = session ? now - session.hours_ago * 3600 * 1000 : 0;
+    return {
+      ...record,
+      vid,
+      status: 'ok',
+      lastAtcSession: session && {
+        callsign: session.callsign,
+        startedAt: new Date(start).toISOString(),
+        endedAt:
+          session.duration_minutes === null ? null : new Date(start + session.duration_minutes * 60000).toISOString(),
+      },
+    };
+  });
+  return { rows };
+}
+
 /** The profile photo uploaded in the demo, kept in this browser only (the round picture, as a data URL). */
 const DEMO_PHOTO_KEY = 'ivao_demo_profile_photo';
 
@@ -768,6 +820,14 @@ export const demoDataInterceptor: HttpInterceptorFn = (req, next) => {
   if (req.method === 'POST' && approvalAction !== null) {
     handledApprovals.add(Number(approvalAction[1]));
     return of(new HttpResponse({ status: 200, body: null }));
+  }
+
+  if (req.method === 'POST' && path === '/atc-lookup') {
+    const vids = (req.body as { vids?: string[] } | null)?.vids ?? [];
+    return next(req.clone({ method: 'GET', url: ATC_LOOKUP_FILE, body: null, headers: new HttpHeaders() })).pipe(
+      filter((event): event is HttpResponse<unknown> => event instanceof HttpResponse),
+      map((event) => new HttpResponse({ status: 200, body: buildAtcLookup(event.body, vids) })),
+    );
   }
 
   if (req.method !== 'GET') {

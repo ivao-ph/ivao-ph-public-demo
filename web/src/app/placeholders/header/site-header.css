@@ -388,7 +388,7 @@
 
 /* Narrower than 1366px the menu needs smaller entries to stay in one row; event approvers have a notification button as
    well, so their entries are tighter still. */
-@media (min-width: 901px) and (max-width: 1365px) {
+@media (min-width: 901px) and (max-width: 1499px) {
   .site-header__inner {
     padding-inline: 1rem;
     gap: 0.5rem;

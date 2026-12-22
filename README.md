@@ -11,6 +11,10 @@ In the repository, open Settings > Pages and set Source to "GitHub Actions". The
 
 Open Log In and enter any email and password: the demo signs you in as a dummy user (no backend is involved), and Profile Settings appears in the user menu. Changes are kept in your browser only.
 
+## ATC Session Lookup
+
+Open to everyone in the demo, without logging in. Its results are made-up sample data.
+
 ## Run locally
 
     cd web

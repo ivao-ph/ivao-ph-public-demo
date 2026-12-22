@@ -62,9 +62,15 @@
 .universal-form .uf-field.uf-invalid:has(> select.ng-dirty) > span,
 .universal-form .uf-field.uf-invalid:has(> select.ng-valid) > span,
 .universal-form .uf-field.uf-invalid:has(> input:focus) > span,
-.universal-form .uf-field.uf-invalid:has(> select:focus) > span,
-.universal-form .uf-field.uf-invalid:has(> textarea:focus) > span {
+.universal-form .uf-field.uf-invalid:has(> select:focus) > span {
   top: 0.42rem !important;
+  transform: none !important;
+}
+
+/* A multi-line field keeps its raised label on the strip at the very top (see styles-input-field.css). */
+.universal-form .uf-field.uf-invalid:has(> textarea:focus) > span,
+.universal-form .uf-field.uf-invalid:has(> textarea:not(:placeholder-shown)) > span {
+  top: 1px !important;
   transform: none !important;
 }
 

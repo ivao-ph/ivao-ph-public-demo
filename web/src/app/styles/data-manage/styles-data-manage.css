@@ -98,3 +98,9 @@
     width: 100%;
   }
 }
+
+/* Events: the label strip of a switched-off multi-line field has the field's own background. Kept here, as the Events
+   page's own style sheet is at its size budget. */
+.events-form--locked .uf-field:has(> textarea:disabled:not(:placeholder-shown)) > span {
+  background: var(--c-disabled-bg);
+}

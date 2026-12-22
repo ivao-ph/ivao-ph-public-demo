@@ -1,0 +1,86 @@
+/* The VID box and its Search button. Messages appear below them, so neither one ever moves. */
+.lookup-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: start;
+}
+
+/* Two lines of text taller than the usual multi-line field. */
+.universal-form .lookup-field > textarea {
+  height: calc(6.5rem + 2 * 1.35 * 1.01rem);
+  resize: none;
+}
+
+.lookup-form__button {
+  /* Wide enough for "Searching...", so the button does not change size during a search. */
+  min-width: 9.5rem;
+  height: 58px;
+  margin: 0;
+}
+
+.lookup-hint {
+  margin: 0.4rem 0 0;
+  color: var(--c-slate-500);
+  font-size: 0.9rem;
+}
+
+.lookup-results {
+  margin-top: 1.5rem;
+}
+
+.lookup-results__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.lookup-results__count {
+  margin: 0 auto 0 0;
+  color: var(--c-slate-900);
+  font-weight: 700;
+}
+
+.lookup-results .table-wrap {
+  margin-top: 0.75rem;
+  padding: 0 0 1.25rem;
+}
+
+.lookup-results .table-wrap table {
+  min-width: 860px;
+}
+
+.lookup-muted {
+  color: var(--c-slate-500);
+}
+
+.lookup-error-text {
+  color: var(--c-danger);
+}
+
+.lookup-tag {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--c-badge-bg);
+  color: var(--c-badge-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .lookup-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lookup-results__count {
+    flex: 1 0 100%;
+  }
+
+  .lookup-results__bar .universal-button {
+    flex: 1;
+    padding-inline: 0.5rem;
+  }
+}

@@ -1,0 +1,50 @@
+[
+  {
+    "vid": "100100",
+    "name": "Juan Santos",
+    "nameSource": "members",
+    "ivaoMemberSince": "2019-03-14T00:00:00.000Z",
+    "listedSince": "2024-02-05T00:00:00.000Z",
+    "lastAtcSession": { "callsign": "RPLL_CTR", "hours_ago": 26, "duration_minutes": 150 }
+  },
+  {
+    "vid": "100211",
+    "name": "Ana Bautista",
+    "nameSource": "members",
+    "ivaoMemberSince": "2020-08-21T00:00:00.000Z",
+    "listedSince": "2024-06-18T00:00:00.000Z",
+    "lastAtcSession": { "callsign": "RPLL_APP", "hours_ago": 1, "duration_minutes": null }
+  },
+  {
+    "vid": "100322",
+    "name": "Carlo Mendoza",
+    "nameSource": "members",
+    "ivaoMemberSince": "2017-10-28T00:00:00.000Z",
+    "listedSince": "2023-11-09T00:00:00.000Z",
+    "lastAtcSession": { "callsign": "RPVM_TWR", "hours_ago": 74, "duration_minutes": 95 }
+  },
+  {
+    "vid": "200410",
+    "name": "Paolo Navarro",
+    "nameSource": "ivao",
+    "ivaoMemberSince": "2022-01-30T00:00:00.000Z",
+    "listedSince": null,
+    "lastAtcSession": { "callsign": "RPLL_GND", "hours_ago": 190, "duration_minutes": 62 }
+  },
+  {
+    "vid": "200447",
+    "name": "SkyRider",
+    "nameSource": "nickname",
+    "ivaoMemberSince": "2023-05-09T00:00:00.000Z",
+    "listedSince": null,
+    "lastAtcSession": { "callsign": "RPLL_DEL", "hours_ago": 505, "duration_minutes": 48 }
+  },
+  {
+    "vid": "200484",
+    "name": null,
+    "nameSource": null,
+    "ivaoMemberSince": "2021-07-01T00:00:00.000Z",
+    "listedSince": null,
+    "lastAtcSession": null
+  }
+]

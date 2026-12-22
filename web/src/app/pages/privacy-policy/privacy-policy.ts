@@ -40,6 +40,11 @@ import { PlaceholderBannerComponent } from '../../placeholders/banner/placeholde
             changed it, shown to the signed-in staff who manage or approve events.
           </li>
           <li>
+            <strong>ATC Session Lookup:</strong> signed-in users can look up a VID's name, IVAO join date, Members list
+            date and last ATC session, taken from IVAO and the Members list, and save the results as a file. The results
+            are not stored by this website.
+          </li>
+          <li>
             <strong>Your browser:</strong> your sign-in session, your Light / Dark / System theme choice, your Plain
             English choice for NOTAMs and the order of the greetings and cut effects on the sign-in card are kept in
             your browser's local storage. We do not use advertising cookies.

@@ -429,6 +429,7 @@ export class AdminAuthService {
       '/sceneries',
       '/contacts',
       '/privacy-policy',
+      '/atc-session-lookup',
       '/todo-list',
       '/upload-file',
       '/login',

@@ -128,9 +128,23 @@
   height: auto;
   min-height: 6.5rem;
   padding-top: 1.75rem;
+  /* Text never runs past the right end of the label strip below, with or without a scrollbar. */
+  padding-right: 1.25rem;
   font-family: inherit;
   line-height: 1.35;
   resize: vertical;
+}
+
+/* Once the label has moved up it sits on a solid strip, so text scrolled up in the box passes behind it instead of
+   through it. The right side stays clear for the scrollbar. */
+.universal-form .uf-field:has(> textarea:focus) > span,
+.universal-form .uf-field:has(> textarea:not(:placeholder-shown)) > span {
+  top: 1px;
+  left: 1px;
+  right: 1.25rem;
+  padding: calc(0.42rem - 1px) 0 0.3rem calc(0.85rem - 1px);
+  border-top-left-radius: 5px;
+  background: var(--c-surface);
 }
 
 /* Native date, month and time inputs do not reliably support :placeholder-shown, so always float labels. */

@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
 import { Workbook } from 'exceljs';
 
+const XLSX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
 @Injectable({ providedIn: 'root' })
 export class TemplateImportExportService {
   async parseTemplateFile(file: File, expectedHeaders: readonly string[]): Promise<string[][]> {
@@ -39,6 +41,19 @@ export class TemplateImportExportService {
     const csvBody = rows.map((row) => row.map((cell) => this.escapeCsvCell(cell)).join(',')).join('\n');
     const blob = new Blob([`\uFEFF${csvBody}`], { type: 'text/csv;charset=utf-8;' });
     this.downloadBlob(fileName, blob);
+  }
+
+  /** One sheet with the headings in bold. Every value is written as text, so none is read as a formula. */
+  async downloadXlsx(fileName: string, rows: readonly (readonly string[])[]): Promise<void> {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet('Sheet1');
+    rows.forEach((row) => worksheet.addRow([...row]));
+    worksheet.getRow(1).font = { bold: true };
+    worksheet.columns.forEach((column, index) => {
+      column.width = Math.max(10, ...rows.map((row) => String(row[index] ?? '').length + 2));
+    });
+    const buffer = await workbook.xlsx.writeBuffer();
+    this.downloadBlob(fileName, new Blob([buffer], { type: XLSX_MIME_TYPE }));
   }
 
   getExportFilenameFromDisposition(contentDisposition: string | null, fallbackName: string): string {

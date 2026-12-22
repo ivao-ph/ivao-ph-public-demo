@@ -1,0 +1,86 @@
+<section class="home-shell">
+  <div class="form-shell">
+    <app-placeholder-banner
+      title="ATC Session Lookup"
+      [showBackLink]="true"
+      backLinkRoute="/home"
+    ></app-placeholder-banner>
+
+    <app-popup-message type="error" [message]="lookup.error()" (closed)="lookup.error.set('')" />
+
+    <form class="universal-form lookup-form" novalidate (submit)="$event.preventDefault(); lookup.search(vids.value)">
+      <label class="uf-field lookup-field">
+        <span>VIDs</span>
+        <textarea
+          #vids
+          id="vids"
+          placeholder=" "
+          maxlength="5000"
+          autocomplete="off"
+          spellcheck="false"
+          data-lpignore="true"
+          data-1p-ignore="true"
+          (keydown.enter)="onEnter($event, vids.value)"
+        ></textarea>
+      </label>
+      <button
+        type="submit"
+        class="universal-button universal-button--primary universal-submit-btn lookup-form__button"
+        [disabled]="lookup.loading()"
+      >
+        {{ lookup.loading() ? 'Searching...' : 'Search' }}
+      </button>
+    </form>
+    <p class="lookup-hint">
+      Paste a column from Excel, or separate VIDs with commas, spaces or new lines. Up to {{ maxVids }} per search.
+      Enter searches; Shift+Enter adds a line.
+    </p>
+    <p class="lookup-hint"><strong>Public demo:</strong> the results are made-up sample data, not from IVAO.</p>
+
+    <div aria-live="polite">
+      <p class="status-box error" *ngIf="lookup.inputError()">{{ lookup.inputError() }}</p>
+      <p class="status-box" *ngIf="lookup.skipped().length">Skipped, not a VID: {{ lookup.skipped().join(', ') }}</p>
+    </div>
+
+    <div class="lookup-results" *ngIf="lookup.rows().length">
+      <div class="lookup-results__bar">
+        <p class="lookup-results__count">
+          {{ lookup.rows().length }} {{ lookup.rows().length === 1 ? 'VID' : 'VIDs' }}
+        </p>
+        <button type="button" class="universal-button universal-button--template" (click)="exportExcel()">
+          Export to Excel
+        </button>
+        <button type="button" class="universal-button universal-button--edit" (click)="exportCsv()">
+          Export to CSV
+        </button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th *ngFor="let header of headers">{{ header }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of lookup.rows()">
+              <td>{{ row.vid }}</td>
+              <td>
+                <span
+                  [class.lookup-muted]="row.nameKind === 'missing'"
+                  [class.lookup-error-text]="row.nameKind === 'error'"
+                  >{{ row.name }}</span
+                >
+                <span class="lookup-tag" *ngIf="row.nameKind === 'nickname'">nickname</span>
+              </td>
+              <td [class.lookup-muted]="row.memberSince === '-'">{{ row.memberSince }}</td>
+              <td [class.lookup-muted]="row.listedSince === '-'">{{ row.listedSince }}</td>
+              <td [class.lookup-muted]="row.noSession || row.session === '-'">{{ row.session }}</td>
+              <td [class.lookup-muted]="row.when === '-'">{{ row.when }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
