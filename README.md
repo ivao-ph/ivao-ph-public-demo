@@ -13,7 +13,7 @@ Open Log In and enter any email and password: the demo signs you in as a dummy u
 
 ## ATC Session Lookup
 
-Open to everyone in the demo, without logging in. Its results are made-up sample data.
+Open to everyone in the demo, without logging in. Controllers who are online now are shown live from the public IVAO feed. Names, member dates and past sessions need an IVAO API key, so the demo only has them, made up, for its sample VIDs (such as 100100, 100211 and 200447).
 
 ## Run locally
 

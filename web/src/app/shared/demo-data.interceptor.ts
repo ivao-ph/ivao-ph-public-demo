@@ -21,8 +21,9 @@ import { AirportPosition, PHILIPPINE_AIRPORTS } from './demo-airport-positions';
  *  - `/event-approvals`: the demo user is shown as an event approver, with dummy notifications from
  *    `public/demo/event-approvals.json`. Approve and Dismiss only remove the notification until the page
  *    is reloaded.
- *  - `/atc-lookup` (ATC Session Lookup, open to guests in the demo): made-up results from
- *    `public/demo/atc-lookup.json`; nothing is asked from IVAO (that needs a secret key).
+ *  - `/atc-lookup` (ATC Session Lookup, open to guests in the demo): the live session of a controller who is online
+ *    now, from the same IVAO feed as below. Names, member dates and past sessions need a secret IVAO key, so only the
+ *    dummy VIDs of `public/demo/atc-lookup.json` have them.
  *  - `/manage-integrations`: empty settings (an admin page, which the demo user cannot open).
  *  - `/pilots/online` and `/atc/online`: the live IVAO feed, read straight from the browser (the
  *    feed allows cross-origin requests) and reshaped the way the real backend does.
@@ -124,6 +125,7 @@ const RATING_LABELS: Readonly<Record<number, string>> = {
 };
 
 interface WhazzupAtc {
+  createdAt?: unknown;
   id?: unknown;
   userId?: unknown;
   callsign?: unknown;
@@ -611,37 +613,38 @@ interface DemoLookup extends Omit<AtcLookupResult, 'status' | 'lastAtcSession'> 
   lastAtcSession: { callsign: string; hours_ago: number; duration_minutes: number | null } | null;
 }
 
+const NO_LOOKUP_DETAILS = { name: null, nameSource: null, ivaoMemberSince: null, listedSince: null } as const;
+/** Shown in the "Last ATC session" column; without a start time the "Date and time" column shows "-". */
+const NOT_ONLINE_SESSION = { callsign: 'Not online now', startedAt: '', endedAt: null } as const;
+
 /**
- * The lookup answer for the typed VIDs. A VID of a dummy record gets that record. Any other 6-digit VID (IVAO's length)
- * gets the dates and session of one of them, without a name, since it may be a real person's VID; anything else has
- * "no IVAO account".
+ * The lookup answer for the typed VIDs. A controller who is online now gets the live session from the IVAO feed. The
+ * feed has no names, member dates or past sessions (IVAO only gives those with a secret key), so nothing is made up
+ * for a real person: any other 6-digit VID (IVAO's length) is "Not online now". Only the VIDs of the dummy records get
+ * sample data, and anything else has "no IVAO account".
  */
-function buildAtcLookup(snapshot: unknown, vids: readonly string[]): { rows: AtcLookupResult[] } {
+function buildAtcLookup(snapshot: unknown, feed: Whazzup, vids: readonly string[]): { rows: AtcLookupResult[] } {
   if (!Array.isArray(snapshot) || snapshot.length === 0) {
     throw new Error('Unexpected lookup file');
   }
   const records = snapshot as DemoLookup[];
   const now = Date.now();
   const rows = vids.map((vid): AtcLookupResult => {
-    const known = records.find((record) => record.vid === vid);
-    if (!known && !/^\d{6}$/.test(vid)) {
-      return {
-        vid,
-        status: 'not-found',
-        name: null,
-        nameSource: null,
-        ivaoMemberSince: null,
-        listedSince: null,
-        lastAtcSession: null,
-      };
+    const online = feed.atcs.find((atc) => String(atc.userId ?? '') === vid);
+    if (online && typeof online.callsign === 'string' && typeof online.createdAt === 'string') {
+      const lastAtcSession = { callsign: online.callsign, startedAt: online.createdAt, endedAt: null };
+      return { vid, status: 'ok', ...NO_LOOKUP_DETAILS, lastAtcSession };
     }
-    const sum = [...vid].reduce((total, digit) => total + Number(digit), 0);
-    const record = known ?? { ...records[sum % records.length], name: null, nameSource: null, listedSince: null };
+    const record = records.find((item) => item.vid === vid);
+    if (!record) {
+      return /^\d{6}$/.test(vid)
+        ? { vid, status: 'ok', ...NO_LOOKUP_DETAILS, lastAtcSession: NOT_ONLINE_SESSION }
+        : { vid, status: 'not-found', ...NO_LOOKUP_DETAILS, lastAtcSession: null };
+    }
     const session = record.lastAtcSession;
     const start = session ? now - session.hours_ago * 3600 * 1000 : 0;
     return {
       ...record,
-      vid,
       status: 'ok',
       lastAtcSession: session && {
         callsign: session.callsign,
@@ -824,9 +827,12 @@ export const demoDataInterceptor: HttpInterceptorFn = (req, next) => {
 
   if (req.method === 'POST' && path === '/atc-lookup') {
     const vids = (req.body as { vids?: string[] } | null)?.vids ?? [];
-    return next(req.clone({ method: 'GET', url: ATC_LOOKUP_FILE, body: null, headers: new HttpHeaders() })).pipe(
-      filter((event): event is HttpResponse<unknown> => event instanceof HttpResponse),
-      map((event) => new HttpResponse({ status: 200, body: buildAtcLookup(event.body, vids) })),
+    const get = (url: string) =>
+      next(req.clone({ method: 'GET', url, body: null, headers: new HttpHeaders() })).pipe(
+        filter((event): event is HttpResponse<unknown> => event instanceof HttpResponse),
+      );
+    return forkJoin([get(ATC_LOOKUP_FILE), loadFeed(() => get(IVAO_WHAZZUP_API))]).pipe(
+      map(([samples, feed]) => new HttpResponse({ status: 200, body: buildAtcLookup(samples.body, feed, vids) })),
     );
   }
 
