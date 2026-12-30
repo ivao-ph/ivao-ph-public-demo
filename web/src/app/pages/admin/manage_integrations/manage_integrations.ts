@@ -14,6 +14,7 @@ import { PopupMessageComponent } from '../../../shared/popup/popup-message';
 
 const MANAGE_INTEGRATIONS_API = `${environment.apiUrl.replace(/\/$/, '')}/manage-integrations`;
 const DISCORD_WEBHOOK_URL_PATTERN = new RegExp(VALIDATION_PATTERNS.discordWebhookUrl);
+const IVAO_API_KEY_PATTERN = new RegExp(VALIDATION_PATTERNS.ivaoApiKey);
 const FACEBOOK_PAGE_ID_PATTERN = new RegExp(VALIDATION_PATTERNS.facebookPageId);
 const FACEBOOK_PAGE_ACCESS_TOKEN_PATTERN = new RegExp(VALIDATION_PATTERNS.facebookPageAccessToken);
 
@@ -21,6 +22,9 @@ interface IntegrationSettings {
   discord_webhook_url: string;
   facebook_page_id: string;
   facebook_page_access_token: string;
+  discord_atc_bookings_webhook_url: string;
+  ivao_api_key: string;
+  discord_test_webhook_url: string;
 }
 
 type IntegrationField = keyof IntegrationSettings;
@@ -29,9 +33,12 @@ const EMPTY_SETTINGS: IntegrationSettings = {
   discord_webhook_url: '',
   facebook_page_id: '',
   facebook_page_access_token: '',
+  discord_atc_bookings_webhook_url: '',
+  ivao_api_key: '',
+  discord_test_webhook_url: '',
 };
 
-/** Admin page: the Discord webhook and the Facebook Page the events are posted to. Changes apply on Save; Cancel restores the saved values. */
+/** Admin page: the Discord webhook and the Facebook Page the events are posted to, the IVAO API key and Discord webhook of the ATC bookings, and the Discord webhook for tests. Changes apply on Save; Cancel restores the saved values. */
 @Component({
   selector: 'app-manage-integrations',
   standalone: true,
@@ -46,9 +53,15 @@ export class ManageIntegrationsComponent implements OnInit {
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
 
   readonly messages = DATA_MANAGE_MESSAGES;
-  readonly invalidDiscordWebhookUrlMessage = VALIDATION_MESSAGES.invalidDiscordWebhookUrl;
   readonly invalidFacebookPageIdMessage = VALIDATION_MESSAGES.invalidFacebookPageId;
-  readonly invalidFacebookPageAccessTokenMessage = VALIDATION_MESSAGES.invalidFacebookPageAccessToken;
+  /** The messages of the secret fields. */
+  private readonly invalidMessages: Partial<Record<IntegrationField, string>> = {
+    discord_webhook_url: VALIDATION_MESSAGES.invalidDiscordWebhookUrl,
+    facebook_page_access_token: VALIDATION_MESSAGES.invalidFacebookPageAccessToken,
+    discord_atc_bookings_webhook_url: VALIDATION_MESSAGES.invalidDiscordWebhookUrl,
+    ivao_api_key: VALIDATION_MESSAGES.invalidIvaoApiKey,
+    discord_test_webhook_url: VALIDATION_MESSAGES.invalidDiscordWebhookUrl,
+  };
   readonly requiredFieldMessage = VALIDATION_MESSAGES.required;
 
   /** The values as shown on screen. */
@@ -92,7 +105,10 @@ export class ManageIntegrationsComponent implements OnInit {
   }
 
   /** Facebook needs both its Page ID and its token: fill in both, or leave both empty. */
-  isFacebookPairIncomplete(field: 'facebook_page_id' | 'facebook_page_access_token'): boolean {
+  isFacebookPairIncomplete(field: IntegrationField): boolean {
+    if (field !== 'facebook_page_id' && field !== 'facebook_page_access_token') {
+      return false;
+    }
     const other = field === 'facebook_page_id' ? 'facebook_page_access_token' : 'facebook_page_id';
     return this.values[field].trim() === '' && this.values[other].trim() !== '';
   }
@@ -105,19 +121,31 @@ export class ManageIntegrationsComponent implements OnInit {
 
     switch (field) {
       case 'discord_webhook_url':
+      case 'discord_atc_bookings_webhook_url':
+      case 'discord_test_webhook_url':
         return !DISCORD_WEBHOOK_URL_PATTERN.test(value);
       case 'facebook_page_id':
         return !FACEBOOK_PAGE_ID_PATTERN.test(value);
       case 'facebook_page_access_token':
         return !FACEBOOK_PAGE_ACCESS_TOKEN_PATTERN.test(value);
+      case 'ivao_api_key':
+        return !IVAO_API_KEY_PATTERN.test(value);
     }
+  }
+
+  valueOf(field: IntegrationField): string {
+    return this.values[field];
+  }
+
+  invalidMessage(field: IntegrationField): string {
+    return this.invalidMessages[field] ?? '';
   }
 
   showInvalidError(field: IntegrationField): boolean {
     return this.showErrors && this.isInvalid(field);
   }
 
-  showRequiredError(field: 'facebook_page_id' | 'facebook_page_access_token'): boolean {
+  showRequiredError(field: IntegrationField): boolean {
     return this.showErrors && this.isFacebookPairIncomplete(field);
   }
 
@@ -168,6 +196,9 @@ export class ManageIntegrationsComponent implements OnInit {
           discord_webhook_url: this.values.discord_webhook_url.trim(),
           facebook_page_id: this.values.facebook_page_id.trim(),
           facebook_page_access_token: this.values.facebook_page_access_token.trim(),
+          discord_atc_bookings_webhook_url: this.values.discord_atc_bookings_webhook_url.trim(),
+          ivao_api_key: this.values.ivao_api_key.trim(),
+          discord_test_webhook_url: this.values.discord_test_webhook_url.trim(),
         },
         { headers: this.authService.getAdminApiHeaders() },
       )
@@ -227,6 +258,9 @@ export class ManageIntegrationsComponent implements OnInit {
       discord_webhook_url: settings.discord_webhook_url ?? '',
       facebook_page_id: settings.facebook_page_id ?? '',
       facebook_page_access_token: settings.facebook_page_access_token ?? '',
+      discord_atc_bookings_webhook_url: settings.discord_atc_bookings_webhook_url ?? '',
+      ivao_api_key: settings.ivao_api_key ?? '',
+      discord_test_webhook_url: settings.discord_test_webhook_url ?? '',
     };
     this.values = { ...this.savedValues };
     this.showErrors = false;

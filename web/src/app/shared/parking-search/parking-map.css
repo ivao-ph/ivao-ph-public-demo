@@ -25,20 +25,3 @@
   stroke: var(--c-map-spot-simulator);
   fill: var(--c-map-spot-simulator);
 }
-
-:host ::ng-deep .leaflet-popup-content-wrapper,
-:host ::ng-deep .leaflet-popup-tip,
-:host ::ng-deep .leaflet-tooltip,
-:host ::ng-deep .leaflet-bar a,
-:host ::ng-deep .leaflet-control-attribution {
-  background: var(--c-surface);
-  color: var(--c-slate-900);
-}
-
-:host ::ng-deep .leaflet-container a {
-  color: var(--c-link);
-}
-
-:host ::ng-deep .leaflet-container .leaflet-bar a {
-  color: var(--c-slate-900);
-}

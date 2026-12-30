@@ -164,6 +164,14 @@ export class ParkingSearchService {
     this.chosenAirline.set('');
   }
 
+  /** Shows the airport chosen on the Airports page; nothing changes when it is already the one shown. */
+  showAirport(icao: string): void {
+    if (this.shownIcao() !== icao) {
+      this.typedIcao.set(icao);
+      this.search();
+    }
+  }
+
   selectAirline(code: string): void {
     this.chosenAirline.set(code);
   }

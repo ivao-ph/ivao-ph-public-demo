@@ -143,6 +143,14 @@ export class HomeComponent implements OnInit, OnDestroy {
               dataPages: ['AIRPORT_TERMINALS'],
             },
             {
+              text: 'Added the ATC Bookings and Events Creation pages to the menu under your name, so you can open them from any page.',
+              dataPages: ['ATC_BOOKINGS', 'EVENTS'],
+            },
+            {
+              text: 'Added the ATC Bookings page under Data Management, where you can see the coming and past ATC bookings of the Philippines on the IVAO schedule, and post the coming ones to Discord with a button or automatically every day.',
+              dataPages: ['ATC_BOOKINGS'],
+            },
+            {
               text: 'Added the Charts and Documents pages under Data Management, so you can upload and manage the files, including sending a file from your phone by scanning a QR code.',
               dataPages: ['CHARTS', 'DOCUMENTS'],
             },
@@ -167,12 +175,19 @@ export class HomeComponent implements OnInit, OnDestroy {
               text: 'Added the Manage Integrations page, where you set up the Discord and Facebook Page connections used by the event reminders.',
               adminOnly: true,
             },
+            {
+              text: 'Added the IVAO API key, the Discord webhook of the ATC bookings and a Discord webhook for tests to the Manage Integrations page.',
+              adminOnly: true,
+            },
           ],
         },
         {
           title: 'General',
           items: [
             { text: 'Added a link to the IVAO Regulations in the Rules and Policies menu of the header.' },
+            {
+              text: 'Added an Airports page: choose a Philippine airport to see its map with the gates and the live IVAO traffic, its charts, weather, NOTAMs, gates and sceneries in one place.',
+            },
             {
               text: 'Added profile photos: upload yours in Profile Settings and adjust it before saving. Staff who have a photo are shown with it on the Members and Contacts pages.',
             },
@@ -181,9 +196,6 @@ export class HomeComponent implements OnInit, OnDestroy {
             },
             {
               text: 'Improved the messages and confirmation questions across the website, which now appear in pop-up windows so they are harder to miss.',
-            },
-            {
-              text: "Moved the airport charts from the Charts page to the Charts search of the Pilot's Lounge and ATC Lounge.",
             },
             {
               text: 'Updated the Privacy Policy to explain how profile photos, event history and the Airport Parking map are used.',
@@ -197,7 +209,9 @@ export class HomeComponent implements OnInit, OnDestroy {
       items: [
         { text: 'Airport Parking', dataPages: ['AIRPORT_PARKING'] },
         { text: 'Airport Terminals', dataPages: ['AIRPORT_TERMINALS'] },
+        { text: 'ATC Bookings', dataPages: ['ATC_BOOKINGS'] },
         { text: 'ATC Lounge' },
+        { text: 'Charts' },
         { text: 'Contacts' },
         { text: 'Documents' },
         { text: 'Events Creation', dataPages: ['EVENTS'] },

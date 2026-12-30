@@ -24,7 +24,8 @@ export class AdminSettingsComponent {
   readonly cards: readonly AdminSettingsCard[] = [
     {
       title: 'Manage Integrations',
-      description: 'Set the Discord webhook and the Facebook Page where the event reminders are posted.',
+      description:
+        'Set the Discord webhooks, the Facebook Page and the IVAO API key used by the event reminders and the ATC bookings.',
       route: '/admin/manage_integrations',
     },
     {

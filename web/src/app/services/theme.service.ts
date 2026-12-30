@@ -58,7 +58,7 @@ export class ThemeService {
       return this.publicPreference();
     }
 
-    return user.ui_theme ?? this.readCache(user.login_email) ?? 'light';
+    return user.ui_theme ?? this.readCache(user.login_vid) ?? 'light';
   }
 
   /**
@@ -98,12 +98,12 @@ export class ThemeService {
       map(() => preference),
       tap(() => {
         this.pendingPreference.set(null);
-        this.writeCache(user.login_email, preference);
+        this.writeCache(user.login_vid, preference);
         this.refresh();
       }),
       catchError((error) => {
         this.pendingPreference.set(null);
-        this.writeCache(user.login_email, previous);
+        this.writeCache(user.login_vid, previous);
         this.refresh();
         return throwError(() => error);
       }),
@@ -123,7 +123,7 @@ export class ThemeService {
   private refresh(): void {
     const user = this.authService.getCurrentUser();
     if (user && !this.pendingPreference() && user.ui_theme) {
-      this.writeCache(user.login_email, user.ui_theme);
+      this.writeCache(user.login_vid, user.ui_theme);
     }
 
     const root = document.documentElement;
@@ -187,10 +187,10 @@ export class ThemeService {
     }
   }
 
-  private readCache(loginEmail: string): ThemePreference | null {
+  private readCache(loginVid: string): ThemePreference | null {
     try {
       const cached = JSON.parse(localStorage.getItem(THEME_CACHE_KEY) || 'null');
-      if (cached?.email === loginEmail && THEME_PREFERENCES.includes(cached?.theme)) {
+      if (cached?.login === loginVid && THEME_PREFERENCES.includes(cached?.theme)) {
         return cached.theme;
       }
     } catch {
@@ -200,13 +200,13 @@ export class ThemeService {
     return null;
   }
 
-  private writeCache(loginEmail: string | undefined, preference: ThemePreference): void {
-    if (!loginEmail) {
+  private writeCache(loginVid: string | undefined, preference: ThemePreference): void {
+    if (!loginVid) {
       return;
     }
 
     try {
-      localStorage.setItem(THEME_CACHE_KEY, JSON.stringify({ email: loginEmail, theme: preference }));
+      localStorage.setItem(THEME_CACHE_KEY, JSON.stringify({ login: loginVid, theme: preference }));
     } catch {
       // Storage unavailable: the account value still applies after the next session load.
     }

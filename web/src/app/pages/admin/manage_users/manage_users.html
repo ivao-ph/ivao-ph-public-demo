@@ -31,8 +31,8 @@
         <thead>
           <tr>
             <th>
-              <button type="button" class="sort-header-button" (click)="toggleSort('login_email')">
-                Login Email {{ getSortIndicator('login_email') }}
+              <button type="button" class="sort-header-button" (click)="toggleSort('login_vid')">
+                Login VID {{ getSortIndicator('login_vid') }}
               </button>
             </th>
             <th>
@@ -41,8 +41,8 @@
               </button>
             </th>
             <th>
-              <button type="button" class="sort-header-button" (click)="toggleSort('vid')">
-                VID {{ getSortIndicator('vid') }}
+              <button type="button" class="sort-header-button" (click)="toggleSort('email')">
+                Email {{ getSortIndicator('email') }}
               </button>
             </th>
             <th>
@@ -72,8 +72,8 @@
               <input
                 type="text"
                 class="column-filter-input"
-                [value]="columnFilters.login_email"
-                (input)="setColumnFilter('login_email', $any($event.target).value || '')"
+                [value]="columnFilters.login_vid"
+                (input)="setColumnFilter('login_vid', $any($event.target).value || '')"
                 placeholder="Filter"
               />
             </th>
@@ -90,8 +90,8 @@
               <input
                 type="text"
                 class="column-filter-input"
-                [value]="columnFilters.vid"
-                (input)="setColumnFilter('vid', $any($event.target).value || '')"
+                [value]="columnFilters.email"
+                (input)="setColumnFilter('email', $any($event.target).value || '')"
                 placeholder="Filter"
               />
             </th>
@@ -145,20 +145,16 @@
         </thead>
         <tbody>
           <tr *ngFor="let user of pager.slice(filteredUsers)">
-            <td>{{ user.login_email }}</td>
+            <td>{{ user.login_vid }}</td>
             <td>{{ getDisplayName(user) }}</td>
-            <td>{{ user.vid }}</td>
+            <td>{{ user.email }}</td>
             <td>{{ user.role_title }}</td>
             <td>{{ user.is_active ? 'Enabled' : 'Disabled' }}</td>
             <td>{{ user.is_admin ? 'Yes' : 'No' }}</td>
             <td>{{ getDataManageValue(user) }}</td>
             <td>
-              <button
-                type="button"
-                class="universal-button universal-button--edit"
-                (click)="editUser(user.login_email)"
-              >
-                {{ isViewOnly(user.login_email) ? 'View' : 'Edit' }}
+              <button type="button" class="universal-button universal-button--edit" (click)="editUser(user.login_vid)">
+                {{ isViewOnly(user.login_vid) ? 'View' : 'Edit' }}
               </button>
             </td>
           </tr>

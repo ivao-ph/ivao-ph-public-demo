@@ -27,6 +27,8 @@ export class AtcSessionLookupService {
   readonly loading = signal(false);
   /** The search could not be done (shown in a popup). */
   readonly error = signal('');
+  /** The search needs a log-in with IVAO (the built-in admin has none, and a server restart forgets it). */
+  readonly ivaoLoginRequired = signal(false);
   /** What was typed cannot be searched (shown under the field). */
   readonly inputError = signal('');
   /** What was typed that is not a VID. */
@@ -40,6 +42,7 @@ export class AtcSessionLookupService {
     const { vids, skipped } = parseVids(text);
     this.rows.set([]);
     this.error.set('');
+    this.ivaoLoginRequired.set(false);
     this.inputError.set('');
     this.skipped.set(skipped);
 
@@ -61,13 +64,28 @@ export class AtcSessionLookupService {
           this.loading.set(false);
         },
         error: (error: HttpErrorResponse) => {
+          this.loading.set(false);
+          if (error.error?.code === 'IVAO_LOGIN_REQUIRED') {
+            this.ivaoLoginRequired.set(true);
+            return;
+          }
           this.error.set(
             error.status === 503
               ? error.error?.message || LOOKUP_UNAVAILABLE_MESSAGE
               : buildSubmitErrorMessage(error, { fallbackMessage: LOOKUP_UNAVAILABLE_MESSAGE }),
           );
-          this.loading.set(false);
         },
       });
+  }
+
+  /** Leaves for IVAO's log-in page and comes back to the lookup. */
+  logInWithIvao(): void {
+    this.loading.set(true);
+    this.auth.startIvaoLogin(null, '/atc-session-lookup').subscribe({
+      error: (error: HttpErrorResponse) => {
+        this.loading.set(false);
+        this.error.set(buildSubmitErrorMessage(error, { fallbackMessage: LOOKUP_UNAVAILABLE_MESSAGE }));
+      },
+    });
   }
 }

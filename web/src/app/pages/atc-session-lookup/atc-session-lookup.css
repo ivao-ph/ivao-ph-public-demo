@@ -84,3 +84,22 @@
     padding-inline: 0.5rem;
   }
 }
+
+/* Shown instead of results when the search needs a log-in with IVAO */
+.lookup-login {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  padding: 1rem;
+  border: 1px solid var(--c-notice-line);
+  border-radius: 8px;
+  background: var(--c-notice-bg);
+  color: var(--c-notice-ink);
+}
+
+.lookup-login p {
+  margin: 0;
+}

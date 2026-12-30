@@ -119,15 +119,15 @@ export class ProfileSettingsComponent {
     return this.authService.getCurrentUser();
   }
 
-  get loginEmail(): string {
-    return this.user?.login_email || '';
+  get loginVid(): string {
+    return this.user?.login_vid || '';
   }
 
   get roleLabel(): string {
     return this.user?.is_admin ? 'Administrator' : 'User';
   }
 
-  /** Full name as saved (first, middle initial, last, suffix); falls back to the nickname, then the login email. */
+  /** Full name as saved (first, middle initial, last, suffix); falls back to the nickname, then the login VID. */
   get fullName(): string {
     const user = this.user;
     if (!user) {
@@ -145,7 +145,7 @@ export class ProfileSettingsComponent {
     const suffix = String(user.suffix || '').trim();
 
     if (!name) {
-      return String(user.nickname || '').trim() || this.loginEmail;
+      return String(user.nickname || '').trim() || this.loginVid;
     }
 
     return suffix ? `${name}, ${suffix}` : name;
@@ -156,7 +156,7 @@ export class ProfileSettingsComponent {
     const first = String(user?.first_name || '').trim();
     const last = String(user?.last_name || '').trim();
     const source =
-      first && last ? `${first.charAt(0)}${last.charAt(0)}` : first || last || user?.nickname || this.loginEmail;
+      first && last ? `${first.charAt(0)}${last.charAt(0)}` : first || last || user?.nickname || this.loginVid;
 
     return String(source).trim().slice(0, 2).toUpperCase() || '?';
   }
@@ -220,7 +220,7 @@ export class ProfileSettingsComponent {
     }
 
     // The built-in Administrator must confirm before its own password is changed.
-    if (this.isAdministratorAccount && this.isChangingPassword) {
+    if (this.isChangingPassword) {
       this.isChangePasswordModalOpen = true;
       return;
     }
@@ -237,8 +237,9 @@ export class ProfileSettingsComponent {
     this.submitProfile();
   }
 
-  private get isAdministratorAccount(): boolean {
-    return this.loginEmail.trim().toLowerCase() === 'admin';
+  /** The built-in admin is the only account with a password; everybody else logs in with IVAO. */
+  get isAdministratorAccount(): boolean {
+    return this.loginVid.trim().toLowerCase() === 'admin';
   }
 
   private get isChangingPassword(): boolean {

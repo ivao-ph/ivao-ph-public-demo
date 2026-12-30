@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 
@@ -15,6 +15,8 @@ import { TemplateImportExportService } from '../../../shared/template-import-exp
 import { environment } from '../../../../environments/environment';
 import { TablePagination, TablePaginationComponent } from '../../../shared/table-pagination/table-pagination';
 import { getAuthErrorMessage, NETWORK_UNAVAILABLE_MESSAGE } from '../../../shared/submit-error-utils';
+import { MapPoint } from '../../../shared/airport-map/airport-map-data';
+import { AirportPickerComponent } from '../../../shared/airport-picker/airport-picker';
 import { PHILIPPINE_AIRPORTS } from '../../../shared/philippine-airports';
 import {
   AIRCRAFT_SIZES,
@@ -22,7 +24,6 @@ import {
   AIRLINE_CODES_PATTERN,
   AIRPORT_PARKING_SOURCES,
   AIRPORT_STAND_TYPES,
-  AirportParkingSpot,
   MAX_AIRLINES_LENGTH,
   MAX_PARKING_NOTE_LENGTH,
   MAX_STAND_NAME_LENGTH,
@@ -32,6 +33,9 @@ import {
   standTypeLabel,
   standUseLabel,
 } from '../../../shared/airport-parking';
+import { AirportParkingMapComponent, BulkChange } from './airport-parking-map';
+import { MAP_TOOLS, ParkingMapEditor } from './airport-parking-map-editor';
+import { ParkingRow } from './airport-parking-row';
 
 const PARKING_API = `${environment.apiUrl.replace(/\/$/, '')}/data-management/airport-parking`;
 const TEMPLATE_HEADERS = [
@@ -51,20 +55,10 @@ const TEMPLATE_HEADERS = [
   'airlines',
   'simulator_airlines',
 ] as const;
+const IMPORTED_SPOT_WARNING =
+  'It is an imported spot, so a later data refresh can add it again. To keep it off the public pages, disable it instead.';
 const ICAO_PATTERN = /^[A-Z]{4}$/;
 const COORDINATE_PATTERN = /^-?\d{1,3}(\.\d+)?$/;
-
-interface ParkingRow extends AirportParkingSpot {
-  /** The spot's own values; the shown_* ones may come from its terminal or a simulator spot. */
-  stand_use: string | null;
-  aircraft_size: string | null;
-  airlines: string | null;
-  simulator_airlines: string | null;
-  source_ref: string | null;
-  is_active: boolean;
-  /** A simulator spot the public page leaves out because a real-world spot covers it. */
-  is_covered: boolean;
-}
 
 /** The table columns, in order. `numeric` ones are sorted as numbers. */
 const COLUMNS = [
@@ -113,6 +107,8 @@ function coordinateValidator(limit: number) {
   selector: 'app-airport-parking-manage',
   standalone: true,
   imports: [
+    AirportParkingMapComponent,
+    AirportPickerComponent,
     PopupMessageComponent,
     TablePaginationComponent,
     CommonModule,
@@ -120,6 +116,9 @@ function coordinateValidator(limit: number) {
     PlaceholderBannerDataManagementComponent,
   ],
   templateUrl: './airport-parking-manage.html',
+  styleUrl: './airport-parking-manage.css',
+  providers: [ParkingMapEditor],
+  host: { '(window:beforeunload)': 'warnBeforeUnload($event)' },
 })
 export class AirportParkingManageComponent implements OnInit {
   readonly pager = new TablePagination();
@@ -131,11 +130,13 @@ export class AirportParkingManageComponent implements OnInit {
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly popups = inject(PopupService);
   private readonly templateService = inject(TemplateImportExportService);
+  readonly editor = inject(ParkingMapEditor);
 
   readonly VALIDATION_MESSAGES = VALIDATION_MESSAGES;
   readonly messages = DATA_MANAGE_MESSAGES;
   readonly airports = PHILIPPINE_AIRPORTS;
   readonly columns = COLUMNS;
+  readonly mapTools = MAP_TOOLS;
   readonly standTypes = AIRPORT_STAND_TYPES;
   readonly sources = AIRPORT_PARKING_SOURCES;
   readonly standUses = STAND_USES;
@@ -164,7 +165,11 @@ export class AirportParkingManageComponent implements OnInit {
   });
 
   spots: ParkingRow[] = [];
-  private terminals: TerminalName[] = [];
+  private readonly terminals = signal<readonly TerminalName[]>([]);
+  readonly view = signal<'table' | 'map'>('table');
+  /** The spots were loaded once: the map then stays on screen, where it was, while they are loaded again. */
+  readonly hasLoaded = signal(false);
+  readonly mapTerminals = computed(() => this.terminalsOf(this.editor.icao()));
   /** The spots that pass the filters, sorted (rebuilt only when the list, a filter or the order changes). */
   visibleSpots: ParkingRow[] = [];
   editingId: number | null = null;
@@ -204,9 +209,7 @@ export class AirportParkingManageComponent implements OnInit {
   /** The terminals of the airport in the form, and the one chosen when it is no longer listed. */
   get terminalOptions(): string[] {
     const { airport_icao: icao, terminal_name: chosen } = this.form.getRawValue();
-    const names = this.terminals
-      .filter((terminal) => terminal.airport_icao === icao)
-      .map((terminal) => terminal.terminal_name);
+    const names = this.terminalsOf(icao);
     return chosen && !names.includes(chosen) ? [...names, chosen] : names;
   }
 
@@ -256,8 +259,10 @@ export class AirportParkingManageComponent implements OnInit {
       terminals: this.http.get<TerminalName[]>(`${PARKING_API}/terminals`, options),
     }).subscribe({
       next: ({ rows, terminals }) => {
-        this.terminals = Array.isArray(terminals) ? terminals : [];
+        this.terminals.set(Array.isArray(terminals) ? terminals : []);
         this.spots = Array.isArray(rows) ? rows : [];
+        this.editor.setSpots(this.spots);
+        this.hasLoaded.set(true);
         this.applyView();
         this.isLoading = false;
         this.changeDetectorRef.detectChanges();
@@ -271,6 +276,58 @@ export class AirportParkingManageComponent implements OnInit {
     });
   }
 
+  async openTable(): Promise<void> {
+    if (await this.editor.confirmDiscard()) {
+      this.view.set('table');
+    }
+  }
+
+  /** For the route: whether the page may be left. A user whose session ended goes to the login page unasked. */
+  canLeave(): boolean | Promise<boolean> {
+    return !this.authService.getCurrentUser() || this.editor.confirmDiscard();
+  }
+
+  warnBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.editor.hasMoves()) {
+      event.preventDefault();
+    }
+  }
+
+  /** The Add tool of the map: a new spot at the clicked place. */
+  addAt([latitude, longitude]: MapPoint): void {
+    this.openAddModal();
+    this.form.patchValue({
+      airport_icao: this.editor.icao(),
+      latitude: String(latitude),
+      longitude: String(longitude),
+    });
+  }
+
+  saveMoves(): void {
+    const spots = [...this.editor.moves()].map(([id, [latitude, longitude]]) => ({ id, latitude, longitude }));
+    this.sendMapChange('positions', { spots }, 'Unable to save the moved parking spots.', () =>
+      this.editor.discardMoves(),
+    );
+  }
+
+  /** Enables, disables or gives a terminal to the spots selected on the map. */
+  async changeSelected(change: BulkChange): Promise<void> {
+    const ids = [...this.editor.selected()];
+    const spots = ids.length === 1 ? '1 parking spot' : `${ids.length} parking spots`;
+    let title = 'Set Terminal';
+    let message = `Take the terminal away from ${spots}?`;
+    if ('is_active' in change) {
+      const action = change.is_active ? 'Enable' : 'Disable';
+      title = `${action} Parking Spots`;
+      message = `${action} ${spots} of ${this.editor.icao()}?`;
+    } else if (change.terminal_name) {
+      message = `Set the terminal of ${spots} to ${change.terminal_name}?`;
+    }
+    if (await this.popups.ask({ title, message, confirmLabel: 'Yes' })) {
+      this.sendMapChange('bulk', { ids, ...change }, 'Unable to change the selected parking spots.');
+    }
+  }
+
   openAddModal(): void {
     this.resetForm();
     this.errorMessage = '';
@@ -279,6 +336,8 @@ export class AirportParkingManageComponent implements OnInit {
   }
 
   edit(item: ParkingRow): void {
+    // A spot dragged on the map but not saved yet opens at its new place.
+    const [latitude, longitude] = this.editor.moves().get(item.id) ?? [item.latitude, item.longitude];
     this.resetForm();
     this.editingId = item.id;
     this.errorMessage = '';
@@ -288,8 +347,8 @@ export class AirportParkingManageComponent implements OnInit {
       stand_name: item.stand_name ?? '',
       stand_type: item.stand_type,
       source: item.source,
-      latitude: String(item.latitude),
-      longitude: String(item.longitude),
+      latitude: String(latitude),
+      longitude: String(longitude),
       note: item.note ?? '',
       is_active: item.is_active,
       terminal_name: item.terminal_name ?? '',
@@ -353,7 +412,8 @@ export class AirportParkingManageComponent implements OnInit {
       airlines: value.airlines.trim(),
     };
 
-    const isEdit = this.editingId !== null;
+    const editedId = this.editingId;
+    const isEdit = editedId !== null;
     const headers = this.authService.getAdminApiHeaders();
     const request = isEdit
       ? this.http.put(`${PARKING_API}/${this.editingId}`, payload, { headers })
@@ -366,6 +426,9 @@ export class AirportParkingManageComponent implements OnInit {
         this.successMessage = isEdit
           ? DATA_MANAGE_MESSAGES.updated('Parking spot')
           : DATA_MANAGE_MESSAGES.added('Parking spot');
+        if (isEdit) {
+          this.editor.forgetMove(editedId);
+        }
         this.isModalOpen = false;
         this.resetForm();
         this.loadSpots();
@@ -389,7 +452,9 @@ export class AirportParkingManageComponent implements OnInit {
 
     const shouldDelete = await this.popups.ask({
       title: 'Delete Parking Spot',
-      message: DATA_MANAGE_MESSAGES.confirmDelete(`${spot.airport_icao} ${spot.stand_name ?? `#${spot.id}`}`),
+      message:
+        DATA_MANAGE_MESSAGES.confirmDelete(`${spot.airport_icao} ${spot.stand_name ?? `#${spot.id}`}`) +
+        (spot.source_ref ? ` ${IMPORTED_SPOT_WARNING}` : ''),
       confirmLabel: 'Delete',
       danger: true,
     });
@@ -465,7 +530,11 @@ export class AirportParkingManageComponent implements OnInit {
     ]);
   }
 
-  openImportTemplatePicker(fileInput: HTMLInputElement): void {
+  async openImportTemplatePicker(fileInput: HTMLInputElement): Promise<void> {
+    // An import replaces every spot, moved ones too.
+    if (!(await this.editor.confirmDiscard())) {
+      return;
+    }
     fileInput.value = '';
     fileInput.click();
   }
@@ -540,6 +609,35 @@ export class AirportParkingManageComponent implements OnInit {
     }
 
     return this.sortDirection === 'asc' ? '↑' : '↓';
+  }
+
+  private terminalsOf(icao: string): string[] {
+    return this.terminals()
+      .filter((terminal) => terminal.airport_icao === icao)
+      .map((terminal) => terminal.terminal_name);
+  }
+
+  /** Saves a change made on the map. When it fails nothing was saved, and the map keeps it. */
+  private sendMapChange(route: 'positions' | 'bulk', payload: object, failure: string, onSaved?: () => void): void {
+    if (this.editor.isSaving()) {
+      return;
+    }
+    this.errorMessage = '';
+    this.successMessage = '';
+    this.editor.isSaving.set(true);
+    this.http.put(`${PARKING_API}/${route}`, payload, { headers: this.authService.getAdminApiHeaders() }).subscribe({
+      next: () => {
+        this.editor.isSaving.set(false);
+        this.successMessage = DATA_MANAGE_MESSAGES.updated('Parking spots');
+        onSaved?.();
+        this.loadSpots();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.editor.isSaving.set(false);
+        this.errorMessage = this.buildErrorMessage(error, failure);
+        this.changeDetectorRef.detectChanges();
+      },
+    });
   }
 
   private applyView(): void {

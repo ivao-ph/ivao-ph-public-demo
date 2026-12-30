@@ -1,0 +1,89 @@
+<label class="airport-field" [class.airport-field--open]="isOpen()">
+  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z" />
+    <circle cx="12" cy="9.5" r="2.5" />
+  </svg>
+  <span class="airport-field__text">
+    <small>Airport</small>
+    <span class="airport-field__line">
+      <input
+        #field
+        type="text"
+        role="combobox"
+        aria-label="Airport"
+        aria-autocomplete="list"
+        aria-controls="airport-list"
+        aria-describedby="airport-field-name"
+        [attr.aria-expanded]="isOpen()"
+        [attr.aria-activedescendant]="isOpen() && active() ? 'airport-' + active() : null"
+        autocomplete="off"
+        autocorrect="off"
+        spellcheck="false"
+        data-lpignore="true"
+        data-1p-ignore="true"
+        data-no-trim
+        placeholder="Type a code, name or city"
+        [value]="isOpen() ? typed() : icao()"
+        (focus)="open()"
+        (click)="open()"
+        (input)="onInput(field.value)"
+        (keydown)="onKey($event)"
+        (blur)="close()"
+      />
+      <span id="airport-field-name" class="airport-field__name" [title]="name()" [hidden]="isOpen()">{{ name() }}</span>
+    </span>
+  </span>
+  <svg class="airport-field__arrow" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+</label>
+
+<!-- A press in the list keeps the focus in the field, which would otherwise close the list before the click. -->
+<div class="airport-panel" [hidden]="!isOpen()" (mousedown)="$event.preventDefault()">
+  <div #list id="airport-list" class="airport-list" role="listbox" aria-label="Philippine airports">
+    @if (isOpen()) {
+      @for (group of groups(); track group.label) {
+        <div role="group" [attr.aria-label]="group.label">
+          <div class="airport-list__heading" aria-hidden="true">{{ group.label }}</div>
+          @for (airport of group.airports; track airport.icao) {
+            <div
+              class="airport-option"
+              role="option"
+              [id]="'airport-' + airport.icao"
+              [class.airport-option--current]="airport.icao === icao()"
+              [attr.aria-selected]="airport.icao === icao()"
+              [attr.data-active]="airport.icao === active() ? '' : null"
+              (mousemove)="active.set(airport.icao)"
+              (click)="choose(airport.icao)"
+            >
+              <b>
+                @for (part of splitMatch(airport.icao, typed()); track $index) {
+                  <span [class.match]="$odd">{{ part }}</span>
+                }
+              </b>
+              <span class="airport-option__name">
+                @for (part of splitMatch(airport.name, typed()); track $index) {
+                  <span [class.match]="$odd">{{ part }}</span>
+                }
+              </span>
+              @if (airport.icao === icao()) {
+                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4L19 7" /></svg>
+              }
+            </div>
+          }
+        </div>
+      }
+    }
+  </div>
+  <p class="airport-panel__status" role="status">
+    @if (isOpen()) {
+      @if (listed().length === 0) {
+        No airport found. Try RPLL or Cebu.
+      } @else if (typed().trim()) {
+        {{ listed().length }} of {{ total }} airports
+      } @else {
+        {{ total }} Philippine airports
+      }
+    }
+  </p>
+</div>

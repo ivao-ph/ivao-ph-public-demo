@@ -171,6 +171,14 @@ export class WeatherService {
     this.loadNotams(icao);
   }
 
+  /** Looks up the airport chosen on the Airports page; nothing is loaded again when it is already the one shown. */
+  showAirport(icao: string): void {
+    if (this.shownIcao() !== icao) {
+      this.icao.set(icao);
+      this.fetch();
+    }
+  }
+
   /** Loads the METAR, TAF and model forecast of the airport shown again; the NOTAMs stay as they are. */
   reloadReports(): void {
     const icao = this.shownIcao();

@@ -1,5 +1,5 @@
 /* The cards are the file cards of the Documents page (styles-file-list.css), with a picture and one button per link. */
-.file-item {
+:host(.file-item) {
   align-items: flex-start;
 }
 

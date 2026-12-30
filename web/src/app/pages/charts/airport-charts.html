@@ -1,0 +1,105 @@
+@if (loadError()) {
+  <p class="status-box error">{{ loadError() }}</p>
+} @else if (!charts()) {
+  <p class="status-box" role="status">Loading the charts...</p>
+} @else if (airportCharts().length === 0) {
+  <p class="status-box">No charts of {{ icao() }} are kept on this site yet.</p>
+} @else {
+  <div class="airport-charts" [class.airport-charts--viewer]="hasViewer()">
+    <div class="airport-charts__list">
+      <div class="universal-form">
+        <label class="uf-field">
+          <span>Search the charts of {{ icao() }}</span>
+          <input
+            type="search"
+            placeholder=" "
+            autocomplete="off"
+            [value]="searchTerm()"
+            (input)="searchTerm.set($any($event.target).value)"
+          />
+        </label>
+      </div>
+
+      @if (runways().length > 0) {
+        <div class="airport-charts__runways" role="group" aria-label="Runway">
+          <button type="button" [attr.aria-pressed]="!runway()" (click)="runway.set('')">All</button>
+          @for (name of runways(); track name) {
+            <button type="button" [attr.aria-pressed]="runway() === name" (click)="runway.set(name)">
+              Runway {{ name }}
+            </button>
+          }
+        </div>
+      }
+
+      @if (listedCharts().length === 0) {
+        <p class="status-box">No chart matches.</p>
+      } @else if (hasViewer()) {
+        <ul class="airport-charts__names">
+          @for (chart of listedCharts(); track chart.id) {
+            <li>
+              @if (opensHere(chart)) {
+                <button
+                  type="button"
+                  class="chart-name"
+                  [attr.aria-current]="shownChart()?.id === chart.id"
+                  (click)="showChart(chart)"
+                >
+                  {{ chart.chart_name }} <small>{{ describe(chart) }}</small>
+                </button>
+              } @else {
+                <a class="chart-name" [href]="chart.link_url" target="_blank" rel="noopener noreferrer">
+                  {{ chart.chart_name }} <small>{{ describe(chart) }} (opens in a new tab)</small>
+                </a>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <app-public-chart-list [charts]="listedCharts()"></app-public-chart-list>
+      }
+    </div>
+
+    @if (hasViewer()) {
+      <section class="airport-charts__viewer" aria-label="Chart">
+        <div class="airport-charts__bar">
+          <h2>{{ shownChart()?.chart_name ?? 'Chart' }}</h2>
+          <button
+            type="button"
+            class="universal-button universal-button--edit"
+            [disabled]="!fileUrl()"
+            (click)="openInNewTab()"
+          >
+            Open in new tab
+          </button>
+        </div>
+        @if (fileUrl(); as url) {
+          <iframe [src]="url" [title]="shownChart()?.chart_name ?? 'Chart'"></iframe>
+        } @else {
+          <p class="airport-charts__empty" role="status">
+            {{ fileError() || (shownChart() ? 'Loading the chart...' : 'Choose a chart to show it here.') }}
+          </p>
+        }
+      </section>
+    }
+  </div>
+}
+
+@if (otherCharts().length > 0) {
+  <section class="airport-charts__more">
+    <h2>Other Charts</h2>
+    <app-public-chart-list [charts]="otherCharts()"></app-public-chart-list>
+  </section>
+}
+
+<section class="airport-charts__more home-section">
+  <h2>Find the charts of {{ icao() }} on other websites</h2>
+  <ul>
+    @for (source of chartSources; track source.name) {
+      <li>
+        <a [href]="source.url(icao())" target="_blank" rel="noopener noreferrer">{{ source.name }}</a
+        >: {{ source.description }}
+      </li>
+    }
+  </ul>
+  <p class="home-note">Always use the charts of the current AIRAC cycle.</p>
+</section>

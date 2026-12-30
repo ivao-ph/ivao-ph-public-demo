@@ -9,7 +9,11 @@ In the repository, open Settings > Pages and set Source to "GitHub Actions". The
 
 ## Profile Settings
 
-Open Log In and enter any email and password: the demo signs you in as a dummy user (no backend is involved), and Profile Settings appears in the user menu. Changes are kept in your browser only.
+Open Log In and enter any VID: the demo signs you in as a dummy user (IVAO's log-in page is skipped, no backend is involved), and Profile Settings appears in the user menu. Changes are kept in your browser only.
+
+## ATC Bookings
+
+After Log In, open Data Management > ATC Bookings. A small Cloudflare Worker reads the Philippine bookings from IVAO and posts them to a Discord test channel, by button (once every 10 minutes for all visitors together) or every day at chosen times (up to 4, shared by all visitors). While that Worker is not connected, the page shows made-up bookings and cannot send.
 
 ## ATC Session Lookup
 

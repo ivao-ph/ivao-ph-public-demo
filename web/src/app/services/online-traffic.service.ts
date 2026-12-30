@@ -1,15 +1,15 @@
-import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { environment } from '../../environments/environment';
-import { getAuthHeader } from '../app';
 import { buildSubmitErrorMessage } from '../shared/submit-error-utils';
+import { AdminAuthService } from './admin-auth.service';
 
 /** One online pilot flying to or from the Philippines, as returned by GET /api/pilots/online. */
 export interface OnlinePilot {
   /** IVAO VID; shown when no name is known. */
   readonly vid: string;
-  /** The member's name, or null when the pilot is not a member of this site. */
+  /** The name in the Members list, else (when logged in with IVAO) the real name at IVAO; null when neither is known. */
   readonly name: string | null;
   readonly callsign: string;
   readonly aircraft: string;
@@ -20,6 +20,9 @@ export interface OnlinePilot {
   readonly onGround: boolean;
   /** The airport the pilot stands at while on the ground, or null in the air / at neither airport. */
   readonly groundAirport: string | null;
+  /** Where the map of the Live Traffic page is centred; null when no position is published. */
+  readonly latitude: number | null;
+  readonly longitude: number | null;
 }
 
 interface OnlinePilotsResponse {
@@ -29,11 +32,11 @@ interface OnlinePilotsResponse {
 
 /** One online controller, as returned by GET /api/atc/online. */
 export interface OnlineAtc {
-  /** IVAO session id for the Webeye link, or null when none is published. */
+  /** IVAO session id for the Live Traffic link, or null when none is published. */
   readonly sessionId: number | null;
   /** IVAO VID; shown when no name is known. */
   readonly vid: string;
-  /** The member's name, or null when the controller is not a member of this site. */
+  /** As for a pilot. */
   readonly name: string | null;
   readonly callsign: string;
   readonly position: string;
@@ -41,6 +44,9 @@ export interface OnlineAtc {
   readonly frequency: number | null;
   readonly rating: string;
   readonly onlineSeconds: number;
+  /** Where the map of the Live Traffic page is centred; null when no position is published. */
+  readonly latitude: number | null;
+  readonly longitude: number | null;
 }
 
 /** The online controllers of one country (or group of neighbouring countries). */
@@ -168,13 +174,14 @@ const ATC_UNAVAILABLE_MESSAGE =
 const PILOTS_UNAVAILABLE_MESSAGE = 'The online pilots are not available right now. Please try again in a few moments.';
 
 /**
- * The online pilots and controllers, shared by every page that shows them (Home, Pilot's Lounge and ATC Lounge), so
+ * The online pilots and controllers, shared by every page that shows them (Home, Pilot's Lounge, ATC Lounge) or uses them (Live Traffic), so
  * a list loaded on one page is the list on the others and is not fetched twice. The minute refresh runs only while at
  * least one page shows the lists (see `acquire`).
  */
 @Injectable({ providedIn: 'root' })
 export class OnlineTrafficService {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AdminAuthService);
 
   /** Pilots whose flight plan departs from or arrives in the Philippines. */
   readonly pilots = signal<readonly OnlinePilot[]>([]);
@@ -312,7 +319,8 @@ export class OnlineTrafficService {
   private loadOnlinePilots(): void {
     this.http
       .get<OnlinePilotsResponse>(`${PILOTS_API}/online`, {
-        headers: new HttpHeaders({ Authorization: getAuthHeader() }),
+        // The log-in is sent along because the names from IVAO are only for someone logged in with IVAO.
+        headers: this.auth.getAdminApiHeaders(),
       })
       .subscribe({
         next: (response) => {
@@ -334,23 +342,21 @@ export class OnlineTrafficService {
 
   /** Loads the online controllers. On a failed refresh the last list stays on screen next to the message. */
   private loadOnlineAtc(): void {
-    this.http
-      .get<OnlineAtcResponse>(`${ATC_API}/online`, { headers: new HttpHeaders({ Authorization: getAuthHeader() }) })
-      .subscribe({
-        next: (response) => {
-          this.atcGroups.set(response.groups);
-          this.atcUpdatedAt.set(new Date(response.updatedAt));
-          this.atcError.set('');
-          this.atcLoaded.set(true);
-        },
-        error: (error: HttpErrorResponse) => {
-          this.atcError.set(
-            error.status === 503
-              ? ATC_UNAVAILABLE_MESSAGE
-              : buildSubmitErrorMessage(error, { fallbackMessage: ATC_UNAVAILABLE_MESSAGE }),
-          );
-          this.atcLoaded.set(true);
-        },
-      });
+    this.http.get<OnlineAtcResponse>(`${ATC_API}/online`, { headers: this.auth.getAdminApiHeaders() }).subscribe({
+      next: (response) => {
+        this.atcGroups.set(response.groups);
+        this.atcUpdatedAt.set(new Date(response.updatedAt));
+        this.atcError.set('');
+        this.atcLoaded.set(true);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.atcError.set(
+          error.status === 503
+            ? ATC_UNAVAILABLE_MESSAGE
+            : buildSubmitErrorMessage(error, { fallbackMessage: ATC_UNAVAILABLE_MESSAGE }),
+        );
+        this.atcLoaded.set(true);
+      },
+    });
   }
 }

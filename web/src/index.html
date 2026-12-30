@@ -22,7 +22,7 @@
             theme = session.user.ui_theme;
             if (!theme) {
               var cached = JSON.parse(localStorage.getItem('ivao_ui_theme_v1') || 'null');
-              theme = cached && cached.email === session.user.login_email ? cached.theme : 'light';
+              theme = cached && cached.login === session.user.login_vid ? cached.theme : 'light';
             }
           } else {
             theme = localStorage.getItem('ivao_public_theme_v1');

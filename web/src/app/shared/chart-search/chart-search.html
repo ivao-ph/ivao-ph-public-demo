@@ -57,21 +57,7 @@
           }
           @case ('others') {
             @if (!chartGroups().length) {
-              @if (!chartsPageEnabled) {
-                <p class="weather-report__none">No charts found for {{ icao }}.</p>
-              } @else if (onChartsPage) {
-                <p class="weather-report__none">
-                  No charts found for {{ icao }}. See the other charts
-                  <a [href]="'#' + chartListAnchor" (click)="scrollOnPage($event, chartListAnchor)"
-                    >listed below on this page</a
-                  >.
-                </p>
-              } @else {
-                <p class="weather-report__none">
-                  No charts found for {{ icao }}. Please visit the <a routerLink="/charts">Charts page</a> to see the
-                  available charts.
-                </p>
-              }
+              <p class="weather-report__none">No charts found for {{ icao }}.</p>
             }
           }
           @case ('unknown') {
@@ -84,6 +70,13 @@
           }
         }
       </div>
+
+      @if (chartsPageEnabled) {
+        <p class="home-note">
+          The <a routerLink="/airports" [queryParams]="{ icao }">Airports page</a> also has the map, live traffic,
+          weather and gates of {{ icao }}.
+        </p>
+      }
 
       <!-- Other websites with the airport's charts: always last, after any chart found on this site. -->
       @if (chartsPage() !== 'checking') {

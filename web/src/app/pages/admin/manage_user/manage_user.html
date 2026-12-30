@@ -20,11 +20,6 @@
     </div>
 
     <app-popup-message type="error" [message]="feedbackMessage" (closed)="feedbackMessage = ''" />
-    <app-popup-message
-      type="success"
-      [message]="showPasswordResetNotice ? 'Password has been reset.' : ''"
-      (closed)="showPasswordResetNotice = false"
-    />
     <app-popup-message type="success" [message]="replicateMessage" (closed)="replicateMessage = ''" />
     <app-popup-message type="error" [message]="replicateError" (closed)="replicateError = ''" />
 
@@ -38,32 +33,52 @@
       data-1p-ignore="true"
     >
       <div class="form-row form-row-stack">
-        <label class="universal-input-field" [class.uf-invalid]="showLoginEmailFieldError()">
-          <span>Login Email <span class="required-mark">*</span></span>
+        <label class="universal-input-field" [class.uf-invalid]="showLoginVidFieldError()">
+          <span>Login VID <span class="required-mark">*</span></span>
           <input
             type="text"
-            formControlName="login_email"
+            inputmode="numeric"
+            maxlength="10"
+            formControlName="login_vid"
             autocomplete="off"
             autocapitalize="off"
             autocorrect="off"
             spellcheck="false"
-            placeholder="Enter login email"
+            placeholder="Enter IVAO VID"
             data-lpignore="true"
             data-1p-ignore="true"
           />
-          <div *ngIf="showLoginEmailRequiredError()" class="inline-field-error">{{ requiredFieldMessage }}</div>
-          <div *ngIf="showLoginEmailInvalidError()" class="inline-field-error">Use a valid email address.</div>
+          <div *ngIf="showLoginVidRequiredError()" class="inline-field-error">{{ requiredFieldMessage }}</div>
+          <div *ngIf="showLoginVidInvalidError()" class="inline-field-error">{{ invalidVidMessage }}</div>
         </label>
 
-        <label class="universal-password-field" [class.uf-invalid]="showLoginPasswordRequiredError()">
-          <span>Login Password <span class="required-mark" *ngIf="!isEditMode">*</span></span>
+        <label class="universal-input-field" [class.uf-invalid]="showEmailInvalidError()">
+          <span>Email <span class="universal-helper-text-gray">(optional)</span></span>
+          <input
+            type="text"
+            inputmode="email"
+            maxlength="255"
+            formControlName="email"
+            autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            placeholder="Enter email"
+            data-lpignore="true"
+            data-1p-ignore="true"
+          />
+          <div *ngIf="showEmailInvalidError()" class="inline-field-error">{{ invalidEmailMessage }}</div>
+        </label>
+
+        <label class="universal-password-field" *ngIf="hasPassword">
+          <span>Login Password</span>
           <div class="password-peek-field">
             <div class="password-input-wrap">
               <input
                 #loginPasswordInput
                 [type]="isPasswordPeekActive ? 'text' : 'password'"
                 formControlName="login_password"
-                [placeholder]="isEditMode ? 'Leave blank to keep current password' : ''"
+                placeholder="Leave blank to keep current password"
                 autocomplete="new-password"
                 data-lpignore="true"
                 data-1p-ignore="true"
@@ -97,24 +112,14 @@
             </div>
             <button
               type="button"
-              class="universal-button universal-button--clear password-clear-button"
-              *ngIf="isEditMode && !isPasswordChangeGated && !isViewOnly"
-              [disabled]="isResettingPassword"
-              (click)="resetPassword()"
-            >
-              Clear Password
-            </button>
-            <button
-              type="button"
               class="universal-button password-clear-button"
               [ngClass]="isPasswordChangeEnabled ? 'universal-button--cancel' : 'universal-button--clear'"
-              *ngIf="isEditMode && isPasswordChangeGated"
+              *ngIf="isPasswordChangeGated"
               (click)="isPasswordChangeEnabled ? cancelPasswordChange() : openChangePasswordModal()"
             >
               {{ isPasswordChangeEnabled ? 'Cancel' : 'Change Password' }}
             </button>
           </div>
-          <div *ngIf="showLoginPasswordRequiredError()" class="inline-field-error">{{ requiredFieldMessage }}</div>
         </label>
       </div>
 
@@ -261,8 +266,12 @@
         </div>
 
         <ng-container *ngIf="isAddToMemberList">
-          <div class="form-grid user-name-grid member-fields-grid">
-            <label class="uf-field" [class.uf-invalid]="showVidRequiredError() || showVidInvalidError()">
+          <div class="form-grid user-name-grid member-fields-grid" [class.member-fields-grid--two]="!showMemberVid">
+            <label
+              class="uf-field"
+              *ngIf="showMemberVid"
+              [class.uf-invalid]="showVidRequiredError() || showVidInvalidError()"
+            >
               <span>VID <span class="required-mark">*</span></span>
               <input
                 type="text"
@@ -446,7 +455,7 @@
               type="text"
               [value]="replicateSearchTerm"
               [disabled]="isViewOnly"
-              placeholder="Search user by email or name..."
+              placeholder="Search user by VID, email or name..."
               autocomplete="off"
               autocapitalize="off"
               autocorrect="off"
@@ -464,7 +473,7 @@
             <ul class="replicate-role-results" *ngIf="showReplicateResults && replicateFilteredUsers.length">
               <li *ngFor="let candidate of replicateFilteredUsers">
                 <button type="button" (mousedown)="selectReplicateUser(candidate)">
-                  <span class="replicate-role-results__email">{{ candidate.login_email }}</span>
+                  <span class="replicate-role-results__login">{{ candidate.login_vid }}</span>
                   <span class="replicate-role-results__name" *ngIf="buildReplicateUserName(candidate)">{{
                     buildReplicateUserName(candidate)
                   }}</span>

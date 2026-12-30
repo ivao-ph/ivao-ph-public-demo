@@ -1,7 +1,7 @@
 import { CommonModule, DOCUMENT } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
@@ -29,7 +29,9 @@ interface CountryOption {
 }
 
 interface AdminUserDetails {
-  login_email: string;
+  /** The VID the user logs in with, or "admin". */
+  login_vid: string;
+  email: string;
   nickname: string | null;
   first_name: string | null;
   middle_name: string | null;
@@ -41,6 +43,7 @@ interface AdminUserDetails {
   manage_data_codes: string[];
   // "Add to Member List": the member this user is kept in sync with (only sent by the user details endpoint).
   add_to_member_list?: boolean;
+  /** The VID of the linked member: for everybody but the built-in admin the same as the login VID. */
   vid?: string;
   country_id?: number | null;
   country_name?: string | null;
@@ -62,7 +65,6 @@ interface AdminUserSummary extends AdminUserDetails {
 }
 
 const ADMIN_USERS_API = `${environment.apiUrl.replace(/\/$/, '')}/admin-users`;
-const BASIC_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const VID_PATTERN = /^\d{3,10}$/;
 const REPLICATE_SEARCH_DEBOUNCE_MS = 300;
 const REPLICATE_MAX_RESULTS = 10;
@@ -93,9 +95,11 @@ export class ManageUserComponent implements OnInit {
   readonly contactRequiredMessage = VALIDATION_MESSAGES.contactEmailOrNumber;
 
   readonly form = this.fb.nonNullable.group({
-    login_email: ['', [Validators.required, this.loginEmailOrAdminValidator]],
-    // Required when adding a user (email is off, so the administrator sets the password); edit mode drops it.
-    login_password: ['', [Validators.required]],
+    // Who the user is and what they log in with. The email is contact information only.
+    login_vid: ['', [Validators.required, Validators.pattern(VID_PATTERN)]],
+    email: ['', [Validators.maxLength(255), Validators.pattern(VALIDATION_PATTERNS.email)]],
+    // The built-in admin only; everybody else logs in with IVAO.
+    login_password: [''],
     nickname: [''],
     first_name: [''],
     middle_name: [''],
@@ -104,7 +108,8 @@ export class ManageUserComponent implements OnInit {
     is_active: [false],
     is_admin: [false],
     manage_all_data: [false],
-    // "Add to Member List": off by default; the member fields below apply (and VID is required) only while it is on.
+    // "Add to Member List": off by default; the member fields below apply only while it is on. The
+    // VID is asked for (and required) for the built-in admin only: every other member has the login VID.
     add_to_member_list: [false],
     vid: [''],
     country_id: [null as number | null],
@@ -136,11 +141,9 @@ export class ManageUserComponent implements OnInit {
   isSaving = false;
   submitAttempted = false;
   pageTitle = 'Add User';
-  originalLoginEmail = '';
+  originalLoginVid = '';
   feedbackMessage = '';
   isPasswordPeekActive = false;
-  isResettingPassword = false;
-  showPasswordResetNotice = false;
   // Admin editing their own record: the password stays locked until they confirm "Change Password".
   isViewOnly = false;
   isPasswordChangeGated = false;
@@ -160,7 +163,7 @@ export class ManageUserComponent implements OnInit {
 
   constructor() {
     this.title.setTitle('IVAO Philippines - Manage User');
-    this.pageTitle = this.route.snapshot.paramMap.get('loginEmail') ? 'Edit User' : 'Add User';
+    this.pageTitle = this.route.snapshot.paramMap.get('loginVid') ? 'Edit User' : 'Add User';
   }
 
   ngOnInit(): void {
@@ -231,6 +234,16 @@ export class ManageUserComponent implements OnInit {
           this.changeDetectorRef.detectChanges();
         },
       });
+  }
+
+  /** Only the built-in admin logs in with a password. */
+  get hasPassword(): boolean {
+    return this.isProtectedAdminEditRecord();
+  }
+
+  /** The built-in admin has no login VID, so the VID of its member is a field of its own. */
+  get showMemberVid(): boolean {
+    return this.isProtectedAdminEditRecord();
   }
 
   get isAddToMemberList(): boolean {
@@ -304,10 +317,10 @@ export class ManageUserComponent implements OnInit {
     return Boolean(control.errors?.['maxlength']) && (control.touched || this.submitAttempted);
   }
 
-  // VID is validated only while "Add to Member List" is on; a hidden member field is never validated or saved.
+  // The member's own VID is validated only while it is shown (built-in admin, "Add to Member List" on); a hidden member field is never validated or saved.
   private updateMemberFieldValidators(isOn: boolean): void {
     const vid = this.form.controls.vid;
-    vid.setValidators(isOn ? [Validators.required, Validators.pattern(VID_PATTERN)] : []);
+    vid.setValidators(isOn && this.showMemberVid ? [Validators.required, Validators.pattern(VID_PATTERN)] : []);
     vid.updateValueAndValidity({ emitEvent: false });
   }
 
@@ -412,10 +425,10 @@ export class ManageUserComponent implements OnInit {
       return;
     }
 
-    const loginEmail = String(this.form.controls.login_email.value || '')
+    const loginVid = String(this.form.controls.login_vid.value || '')
       .trim()
       .toLowerCase();
-    if (value.trim().toLowerCase() === loginEmail) {
+    if (value.trim().toLowerCase() === loginVid) {
       this.replicateFilteredUsers = [];
       this.showReplicateResults = false;
       return;
@@ -441,7 +454,7 @@ export class ManageUserComponent implements OnInit {
 
   selectReplicateUser(candidate: AdminUserSummary): void {
     this.selectedReplicateUser = candidate;
-    this.replicateSearchTerm = candidate.login_email;
+    this.replicateSearchTerm = candidate.login_vid;
     this.replicateFilteredUsers = [];
     this.showReplicateResults = false;
     this.replicateMessage = '';
@@ -464,7 +477,7 @@ export class ManageUserComponent implements OnInit {
     this.form.controls.manage_all_data.setValue(Boolean(source.manage_all_data));
     this.replaceCodes(this.selectedManageCodes, source.manage_data_codes);
 
-    this.replicateMessage = `Role permissions replicated from ${source.login_email}.`;
+    this.replicateMessage = `Role permissions replicated from ${source.login_vid}.`;
   }
 
   private replaceCodes(codeSet: Set<string>, codes: string[] | null | undefined): void {
@@ -511,12 +524,17 @@ export class ManageUserComponent implements OnInit {
       return;
     }
 
-    const currentEmail = this.originalLoginEmail.toLowerCase();
+    const currentLogin = this.originalLoginVid.toLowerCase();
 
     this.replicateFilteredUsers = this.replicateCandidates
-      .filter((candidate) => candidate.login_email.toLowerCase() !== currentEmail)
+      .filter((candidate) => candidate.login_vid.toLowerCase() !== currentLogin)
       .filter((candidate) => {
-        const haystack = [candidate.login_email, candidate.nickname, this.buildReplicateUserName(candidate)]
+        const haystack = [
+          candidate.login_vid,
+          candidate.email,
+          candidate.nickname,
+          this.buildReplicateUserName(candidate),
+        ]
           .map((part) => (part || '').toLowerCase())
           .join(' ');
 
@@ -571,13 +589,15 @@ export class ManageUserComponent implements OnInit {
     );
     const payload = {
       ...userValues,
+      login_vid: userValues.login_vid.trim(),
+      email: userValues.email.trim(),
       manage_data_codes: Array.from(this.selectedManageCodes),
       // Sent for the "admin" user even while it is not in the member list.
       ...(isAdminRecord ? { approver_type: approverType } : {}),
       // The member fields are sent only while "Add to Member List" is on.
       ...(addToMemberList
         ? {
-            vid: vid.trim(),
+            ...(isAdminRecord ? { vid: vid.trim() } : {}),
             country_id: country_id === null || (country_id as unknown) === '' ? null : Number(country_id),
             division: division.trim(),
             is_pilot,
@@ -616,12 +636,12 @@ export class ManageUserComponent implements OnInit {
     }
 
     this.http
-      .put(`${ADMIN_USERS_API}/${encodeURIComponent(this.originalLoginEmail)}`, payload, {
+      .put(`${ADMIN_USERS_API}/${encodeURIComponent(this.originalLoginVid)}`, payload, {
         headers: this.authService.getAdminApiHeaders(),
       })
       .subscribe({
         next: () => {
-          this.authService.updateCurrentUserProfile(this.originalLoginEmail, payload);
+          this.authService.updateCurrentUserProfile(this.originalLoginVid, payload);
           this.isSaving = false;
           this.router.navigate(['/admin/manage_users']);
         },
@@ -652,7 +672,7 @@ export class ManageUserComponent implements OnInit {
     this.feedbackMessage = '';
     this.changeDetectorRef.detectChanges();
     this.http
-      .delete(`${ADMIN_USERS_API}/${encodeURIComponent(this.originalLoginEmail)}`, {
+      .delete(`${ADMIN_USERS_API}/${encodeURIComponent(this.originalLoginVid)}`, {
         headers: this.authService.getAdminApiHeaders(),
       })
       .subscribe({
@@ -670,56 +690,6 @@ export class ManageUserComponent implements OnInit {
 
   canShowDeleteButton(): boolean {
     return this.isEditMode && !this.isProtectedAdminEditRecord() && !this.isViewOnly;
-  }
-
-  async resetPassword(): Promise<void> {
-    if (!this.isEditMode || this.isResettingPassword) {
-      return;
-    }
-
-    const shouldReset = await this.popups.ask({
-      title: 'Clear Password',
-      message: "Clear this user's password? They will be required to set a new password on their next login.",
-      confirmLabel: 'Clear Password',
-      danger: true,
-    });
-    if (!shouldReset) {
-      return;
-    }
-
-    this.isResettingPassword = true;
-    this.showPasswordResetNotice = false;
-    this.feedbackMessage = '';
-    this.changeDetectorRef.detectChanges();
-
-    this.http
-      .post(
-        `${ADMIN_USERS_API}/${encodeURIComponent(this.originalLoginEmail)}/reset-password`,
-        {},
-        {
-          headers: this.authService.getAdminApiHeaders(),
-        },
-      )
-      .subscribe({
-        next: () => {
-          this.isResettingPassword = false;
-          this.form.controls.login_password.setValue('');
-          this.showPasswordResetNotice = true;
-          this.changeDetectorRef.detectChanges();
-        },
-        error: (error: HttpErrorResponse) => {
-          this.isResettingPassword = false;
-
-          if (error.status === 401) {
-            this.authService.logout();
-            this.changeDetectorRef.detectChanges();
-            return;
-          }
-
-          this.feedbackMessage = 'Unable to reset password.';
-          this.changeDetectorRef.detectChanges();
-        },
-      });
   }
 
   openChangePasswordModal(): void {
@@ -785,23 +755,28 @@ export class ManageUserComponent implements OnInit {
     return this.selectedManageCodes.has(code);
   }
 
-  showLoginEmailFieldError(): boolean {
-    const control = this.form.controls.login_email;
+  showLoginVidFieldError(): boolean {
+    const control = this.form.controls.login_vid;
     return control.invalid && (control.touched || this.submitAttempted);
   }
 
-  showLoginEmailRequiredError(): boolean {
-    const control = this.form.controls.login_email;
+  showLoginVidRequiredError(): boolean {
+    const control = this.form.controls.login_vid;
     return Boolean(control.errors?.['required']) && (control.touched || this.submitAttempted);
   }
 
-  showLoginEmailInvalidError(): boolean {
-    const control = this.form.controls.login_email;
+  showLoginVidInvalidError(): boolean {
+    const control = this.form.controls.login_vid;
     return (
-      Boolean(control.errors?.['email']) &&
+      Boolean(control.errors?.['pattern']) &&
       !Boolean(control.errors?.['required']) &&
       (control.touched || this.submitAttempted)
     );
+  }
+
+  showEmailInvalidError(): boolean {
+    const control = this.form.controls.email;
+    return control.invalid && (control.touched || this.submitAttempted);
   }
 
   showSuffixInvalidError(): boolean {
@@ -809,36 +784,13 @@ export class ManageUserComponent implements OnInit {
     return Boolean(control.errors?.['pattern']) && (control.touched || this.submitAttempted);
   }
 
-  private loginEmailOrAdminValidator(control: AbstractControl): ValidationErrors | null {
-    const value = String(control.value || '').trim();
-
-    if (!value) {
-      return null;
-    }
-
-    if (value.toLowerCase() === 'admin') {
-      return null;
-    }
-
-    return BASIC_EMAIL_PATTERN.test(value) ? null : { email: true };
-  }
-
-  showLoginPasswordRequiredError(): boolean {
-    if (this.isEditMode) {
-      return false;
-    }
-
-    const control = this.form.controls.login_password;
-    return Boolean(control.errors?.['required']) && (control.touched || this.submitAttempted);
-  }
-
   private resolveModeAndLoadUser(): void {
-    const encodedLoginEmail = this.route.snapshot.paramMap.get('loginEmail');
-    if (!encodedLoginEmail) {
+    const encodedLoginVid = this.route.snapshot.paramMap.get('loginVid');
+    if (!encodedLoginVid) {
       this.isEditMode = false;
       this.pageTitle = 'Add User';
       this.title.setTitle('IVAO Philippines - Add User');
-      this.form.controls.login_email.enable({ emitEvent: false });
+      this.form.controls.login_vid.enable({ emitEvent: false });
       this.updateProtectedAdminCheckboxState();
       this.isLoading = false;
       return;
@@ -847,21 +799,20 @@ export class ManageUserComponent implements OnInit {
     this.isEditMode = true;
     this.pageTitle = 'Edit User';
     this.title.setTitle('IVAO Philippines - Edit User');
-    this.form.controls.login_password.clearValidators();
-    this.form.controls.login_password.updateValueAndValidity({ emitEvent: false });
 
-    const loginEmail = decodeURIComponent(encodedLoginEmail);
-    this.originalLoginEmail = loginEmail;
+    const loginVid = decodeURIComponent(encodedLoginVid);
+    this.originalLoginVid = loginVid;
 
     this.isLoading = true;
     this.http
-      .get<AdminUserDetails>(`${ADMIN_USERS_API}/${encodeURIComponent(loginEmail)}`, {
+      .get<AdminUserDetails>(`${ADMIN_USERS_API}/${encodeURIComponent(loginVid)}`, {
         headers: this.authService.getAdminApiHeaders(),
       })
       .subscribe({
         next: (user) => {
           this.form.patchValue({
-            login_email: user.login_email,
+            login_vid: user.login_vid,
+            email: user.email || '',
             login_password: '',
             nickname: user.nickname || '',
             first_name: user.first_name || '',
@@ -894,7 +845,7 @@ export class ManageUserComponent implements OnInit {
             user.country_id != null ? { id: user.country_id, country_name: user.country_name ?? '' } : null;
           this.updateCountryOptions();
 
-          this.updateLoginEmailEditableState(user.login_email);
+          this.updateLoginVidEditableState(user.login_vid);
           this.updateProtectedAdminCheckboxState();
           this.updatePasswordChangeGate();
 
@@ -917,10 +868,10 @@ export class ManageUserComponent implements OnInit {
       });
   }
 
-  private updateLoginEmailEditableState(loginEmail: string): void {
-    const control = this.form.controls.login_email;
+  private updateLoginVidEditableState(loginVid: string): void {
+    const control = this.form.controls.login_vid;
     const isAdminLogin =
-      String(loginEmail || '')
+      String(loginVid || '')
         .trim()
         .toLowerCase() === 'admin';
 
@@ -936,7 +887,7 @@ export class ManageUserComponent implements OnInit {
   // opening the Administrator record gets a view-only page (all inputs disabled, no Save).
   // Call after the other enable/disable helpers, since this disables the whole form in view-only mode.
   private updatePasswordChangeGate(): void {
-    const currentLogin = String(this.authService.getCurrentUser()?.login_email || '')
+    const currentLogin = String(this.authService.getCurrentUser()?.login_vid || '')
       .trim()
       .toLowerCase();
     const isAdminRecord = this.isProtectedAdminEditRecord();
@@ -972,7 +923,7 @@ export class ManageUserComponent implements OnInit {
   }
 
   private isProtectedAdminEditRecord(): boolean {
-    return this.isEditMode && this.originalLoginEmail.trim().toLowerCase() === 'admin';
+    return this.isEditMode && this.originalLoginVid.trim().toLowerCase() === 'admin';
   }
 
   private buildSaveErrorMessage(error: HttpErrorResponse): string {

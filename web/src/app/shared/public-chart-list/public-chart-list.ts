@@ -10,7 +10,7 @@ import { formatFileSize } from '../upload-files';
 
 /**
  * The cards of some charts, each with its View and Download buttons (styles: styles-file-list.css). The Charts search
- * results and the Charts page (while it is switched on) list charts with this.
+ * results and the Airports page list charts with this.
  */
 @Component({
   selector: 'app-public-chart-list',

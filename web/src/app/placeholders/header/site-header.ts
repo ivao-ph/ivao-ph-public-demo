@@ -7,15 +7,21 @@ import { AdminAuthService } from '../../services/admin-auth.service';
 import { ApprovalNotificationsComponent } from '../../shared/approval-notifications/approval-notifications';
 import { CHARTS_PAGE_ENABLED } from '../../shared/public-charts';
 import { ThemeToggleComponent } from '../../shared/theme-toggle/theme-toggle';
+import { MenuCard, manageMenuCard } from '../../shared/page-titles';
 
 /** How far the page is scrolled (px) before the header switches to its compact mode. */
 const COMPACT_SCROLL_OFFSET = 40;
 
+const MANAGE_SHORTCUTS: readonly MenuCard[] = [
+  manageMenuCard('/atc-bookings-manage', 'ATC_BOOKINGS'),
+  manageMenuCard('/events-manage', 'EVENTS'),
+];
+
 /**
  * The site header on every page: IVAO Philippines logo (links to ivao.aero), the main menu, the theme switch, the
  * notification button (event approvers only), and Log-In (visitors) or the user menu with Log-Out (signed-in users).
- * Profile Settings, Data Management and Admin Settings appear in the user menu only, and only for the users who may
- * open them.
+ * Profile Settings, Data Management (with shortcuts to its most used pages) and Admin Settings appear in the user menu
+ * only, and only for the users who may open them.
  */
 @Component({
   selector: 'app-site-header',
@@ -61,6 +67,11 @@ export class SiteHeaderComponent implements AfterViewInit {
 
   get canManageData(): boolean {
     return this.authService.hasDataManagementAccess();
+  }
+
+  /** The data management pages used most, one click away in the user menu; only those the user may open. */
+  get manageShortcuts(): readonly MenuCard[] {
+    return MANAGE_SHORTCUTS.filter((page) => this.authService.canOpenDataManagementPage(page.code));
   }
 
   get isAdmin(): boolean {

@@ -1,0 +1,142 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.75rem;
+}
+
+.status-box {
+  margin: 0;
+}
+
+.airport-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.airport-charts--viewer {
+  grid-template-columns: 22rem minmax(0, 1fr);
+}
+
+.airport-charts__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.airport-charts__list .uf-field {
+  display: block;
+  max-width: 28rem;
+}
+
+.airport-charts__runways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.airport-charts__runways button {
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--c-brand);
+  border-radius: 3px;
+  background: var(--c-surface);
+  color: var(--c-brand-ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.airport-charts__runways button[aria-pressed='true'] {
+  background: var(--c-brand);
+  color: #ffffff;
+}
+
+.airport-charts__names {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chart-name {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  background: var(--c-surface);
+  color: var(--c-brand-ink);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.chart-name:hover,
+.chart-name[aria-current='true'] {
+  border-color: var(--c-brand-ink);
+  background: var(--c-tint-2);
+}
+
+.chart-name small {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--c-slate-500);
+  font-weight: 400;
+}
+
+.airport-charts__viewer {
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+}
+
+.airport-charts__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  background: var(--c-tint-2);
+}
+
+.airport-charts__bar h2 {
+  margin: 0;
+  color: var(--c-slate-900);
+  font-size: 1.05rem;
+}
+
+.airport-charts__viewer iframe,
+.airport-charts__empty {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: clamp(28rem, 100vh - 18rem, 62rem);
+  border: 0;
+}
+
+.airport-charts__empty {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 1rem;
+  background: var(--c-slate-50);
+  color: var(--c-slate-600);
+}
+
+.airport-charts__more {
+  margin: 0;
+}
+
+.airport-charts__more h2 {
+  margin: 0 0 0.75rem;
+  color: var(--c-brand-ink);
+  font-size: 1.25rem;
+}
+
+.airport-charts__more ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}

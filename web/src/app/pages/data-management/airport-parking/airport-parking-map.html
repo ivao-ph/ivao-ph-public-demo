@@ -1,0 +1,116 @@
+<div class="map-frame">
+  <div class="map-bar">
+    <p role="status">{{ message() }}</p>
+    @if (editor.tool() === 'select') {
+      @if (editor.selected().size > 0) {
+        <div class="map-bar__actions">
+          <select
+            #terminalSelect
+            aria-label="Set the terminal of the selected spots"
+            [disabled]="editor.isSaving()"
+            (change)="chooseTerminal(terminalSelect)"
+          >
+            <option value="" selected disabled>Set terminal...</option>
+            <option value="none">No terminal</option>
+            @for (name of terminals(); track name) {
+              <option [value]="'name:' + name">{{ name }}</option>
+            }
+          </select>
+          <button
+            type="button"
+            class="universal-button universal-button--edit"
+            [disabled]="editor.isSaving()"
+            (click)="bulkChosen.emit({ is_active: true })"
+          >
+            Enable
+          </button>
+          <button
+            type="button"
+            class="universal-button universal-button--edit"
+            [disabled]="editor.isSaving()"
+            (click)="bulkChosen.emit({ is_active: false })"
+          >
+            Disable
+          </button>
+          <button
+            type="button"
+            class="universal-button universal-button--cancel"
+            [disabled]="editor.isSaving()"
+            (click)="editor.select([])"
+          >
+            Clear
+          </button>
+        </div>
+      } @else if (editor.hasMoves()) {
+        <span>{{ editor.moves().size }} unsaved {{ editor.moves().size === 1 ? 'move' : 'moves' }}</span>
+      }
+    } @else if (editor.hasMoves()) {
+      <div class="map-bar__actions">
+        <button
+          type="button"
+          class="universal-button universal-button--cancel"
+          [disabled]="editor.isSaving()"
+          (click)="editor.discardMoves()"
+        >
+          Undo all
+        </button>
+        <button
+          type="button"
+          class="universal-button universal-button--save"
+          [disabled]="editor.isSaving()"
+          (click)="movesSaved.emit()"
+        >
+          {{ editor.isSaving() ? 'Saving...' : 'Save' }}
+        </button>
+      </div>
+    }
+  </div>
+
+  <div class="airport-map">
+    <div
+      #host
+      class="airport-map__view"
+      role="region"
+      aria-label="Map editor of the parking spots"
+      [class.tool-move]="editor.tool() === 'move'"
+      [class.tool-add]="editor.tool() === 'add'"
+      [class.tool-select]="editor.tool() === 'select'"
+    ></div>
+    @if (editor.tool() === 'select') {
+      <div class="airport-map__tools select-all" role="group" aria-label="Select all">
+        <button
+          type="button"
+          title="Every enabled real-world spot on the map"
+          [disabled]="editor.isSaving() || blueSpots().length === 0"
+          (click)="selectAll(blueSpots())"
+        >
+          <span class="dot"></span>Select all Blue
+        </button>
+        <button
+          type="button"
+          title="Every enabled simulator (X-Plane) spot on the map"
+          [disabled]="editor.isSaving() || redSpots().length === 0"
+          (click)="selectAll(redSpots())"
+        >
+          <span class="dot dot--simulator"></span>Select all Red
+        </button>
+      </div>
+    }
+    <div class="airport-map__tools" role="group" aria-label="Spots shown">
+      <button type="button" [attr.aria-pressed]="showDisabled()" (click)="toggleDisabled()">Disabled</button>
+      <button type="button" [attr.aria-pressed]="showHidden()" (click)="toggleHidden()">Hidden</button>
+    </div>
+    @if (mapError()) {
+      <p class="map-error status-box error">{{ mapError() }}</p>
+    }
+  </div>
+</div>
+
+<ul class="airport-map__legend" aria-label="Map legend">
+  <li><span class="dot"></span>Real-world</li>
+  <li><span class="dot dot--simulator"></span>Simulator data (X-Plane)</li>
+  <li><span class="dot dot--disabled"></span>Disabled</li>
+  <li><span class="dot dot--simulator dot--hidden"></span>Hidden by a real-world spot</li>
+  <li><span class="dot dot--moved"></span>Moved, not saved</li>
+  <li><span class="dot dot--selected"></span>Selected</li>
+</ul>

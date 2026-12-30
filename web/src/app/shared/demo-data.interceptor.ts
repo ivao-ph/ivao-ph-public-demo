@@ -24,8 +24,10 @@ import { AirportPosition, PHILIPPINE_AIRPORTS } from './demo-airport-positions';
  *  - `/atc-lookup` (ATC Session Lookup, open to guests in the demo): the live session of a controller who is online
  *    now, from the same IVAO feed as below. Names, member dates and past sessions need a secret IVAO key, so only the
  *    dummy VIDs of `public/demo/atc-lookup.json` have them.
+ *  - `/data-management/atc-bookings...` (ATC Bookings, for anyone who presses Log In): the Cloudflare Worker of the demo
+ *    reads the real bookings and posts to Discord. Until it is deployed the page shows made-up bookings and cannot send.
  *  - `/manage-integrations`: empty settings (an admin page, which the demo user cannot open).
- *  - `/pilots/online` and `/atc/online`: the live IVAO feed, read straight from the browser (the
+ *  - `/pilots/online`, `/atc/online` and `/airport-traffic/:icao`: the live IVAO feed, read straight from the browser (the
  *    feed allows cross-origin requests) and reshaped the way the real backend does.
  *  - `/weather/:icao/metar`: the live METAR from VATSIM's public METAR service (it allows
  *    cross-origin requests), with the nearest airport's METAR when the airport has none.
@@ -33,8 +35,8 @@ import { AirportPosition, PHILIPPINE_AIRPORTS } from './demo-airport-positions';
  *    real backend's source (aviationweather.gov) does not, so the card says so.
  *  - `/weather/:icao/model`: the live ECMWF model data from Open-Meteo (it allows cross-origin
  *    requests), as the real backend does.
- *  - `/admin-auth/login|session|profile|profile/photo`: a dummy account, so Profile Settings (and the profile photo)
- *    can be tried (see `demoAccountResponse`).
+ *  - `/admin-auth/login|ivao|session|profile|profile/photo`: a dummy account, so ATC Bookings and Profile Settings (and
+ *    the profile photo) can be tried (see `demoAccountResponse`).
  *  - `/weather/:icao/notam`: a snapshot of the CAAP AIS NOTAMs in `public/demo/notams.json` (the
  *    service does not allow requests from a browser). `web/scripts/fetch-demo-notams.mjs` refreshes
  *    it before each deploy; ended NOTAMs are dropped and active/upcoming is worked out here, in the
@@ -64,7 +66,23 @@ const MEMBERS_FILE = 'demo/members.json';
 const SIMBRIEF_FILE = 'demo/simbrief.json';
 const APPROVALS_FILE = 'demo/event-approvals.json';
 const ATC_LOOKUP_FILE = 'demo/atc-lookup.json';
-const EMPTY_INTEGRATIONS = { discord_webhook_url: '', facebook_page_id: '', facebook_page_access_token: '' };
+/**
+ * The Cloudflare Worker of the demo (https://ivao-ph-demo-lookup.<account>.workers.dev, no slash at the end). It asks IVAO
+ * for the last ATC sessions and the ATC bookings, and posts the bookings to Discord. While empty, the lookup only knows
+ * who is online now and the bookings are made up. No key or webhook here: this code is public.
+ */
+const ATC_LOOKUP_WORKER_URL: string = 'https://ivao-ph-demo-lookup.demo-lookup-worker.workers.dev';
+/** How many VIDs the Worker takes per call. */
+const LOOKUP_BATCH_SIZE = 20;
+const EMPTY_INTEGRATIONS = {
+  discord_webhook_url: '',
+  facebook_page_id: '',
+  facebook_page_access_token: '',
+  discord_atc_bookings_webhook_url: '',
+  ivao_api_key: '',
+  discord_test_webhook_url: '',
+};
+const ATC_BOOKINGS_PATH = '/data-management/atc-bookings';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PHILIPPINE_OFFSET_MS = 8 * 60 * 60 * 1000;
 
@@ -132,9 +150,12 @@ interface WhazzupAtc {
   rating?: unknown;
   time?: unknown;
   atcSession?: { frequency?: unknown; position?: unknown } | null;
+  lastTrack?: { latitude?: unknown; longitude?: unknown } | null;
+  atis?: { lines?: unknown } | null;
 }
 
 interface WhazzupPilot {
+  id?: unknown;
   userId?: unknown;
   callsign?: unknown;
   lastTrack?: {
@@ -142,6 +163,10 @@ interface WhazzupPilot {
     onGround?: unknown;
     departureDistance?: unknown;
     arrivalDistance?: unknown;
+    latitude?: unknown;
+    longitude?: unknown;
+    heading?: unknown;
+    groundSpeed?: unknown;
   } | null;
   flightPlan?: { aircraftId?: unknown; departureId?: unknown; arrivalId?: unknown } | null;
 }
@@ -163,10 +188,16 @@ interface DemoAtc {
   frequency: number | null;
   rating: string;
   onlineSeconds: number;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value.trim().toUpperCase() : '';
+}
+
+function finite(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
 function vidOf(userId: unknown): string {
@@ -199,6 +230,8 @@ function buildPilots(feed: Whazzup) {
       departure,
       arrival,
       altitudeFt: typeof altitude === 'number' ? Math.round(altitude) : null,
+      latitude: finite(pilot.lastTrack?.latitude),
+      longitude: finite(pilot.lastTrack?.longitude),
       onGround,
       groundAirport: onGround && standsAtAirport ? (fromDeparture < fromArrival ? departure : arrival) || null : null,
     });
@@ -262,6 +295,84 @@ function compareCallsigns(philippines: boolean, a: string, b: string): number {
   return roleRank(a) - roleRank(b) || a.localeCompare(b);
 }
 
+/** Same rules as the backend's atc-reading.ts. */
+function readController(atc: WhazzupAtc): DemoAtc {
+  const frequency = atc.atcSession?.frequency;
+  const position = atc.atcSession?.position;
+  const rating = typeof atc.rating === 'number' ? atc.rating : 0;
+  return {
+    vid: vidOf(atc.userId),
+    name: null,
+    sessionId: typeof atc.id === 'number' ? atc.id : null,
+    callsign: text(atc.callsign),
+    position: typeof position === 'string' ? position : '',
+    frequency: typeof frequency === 'number' && frequency > 0 ? frequency : null,
+    rating: RATING_LABELS[rating] ?? (rating > 10 ? 'STAFF' : 'OBS'),
+    onlineSeconds: typeof atc.time === 'number' && atc.time > 0 ? atc.time : 0,
+    latitude: finite(atc.lastTrack?.latitude),
+    longitude: finite(atc.lastTrack?.longitude),
+  };
+}
+
+const NEARBY_KM = 100;
+/** The first ATIS line names the voice server, which is of no use on the website. */
+const VOICE_SERVER_LINE = /^\S+\.ivao\.aero\/\S*$/i;
+
+/** Same rules as the backend's AirportTrafficService; without names, as for a visitor who is not logged in. */
+function buildAirportTraffic(feed: Whazzup, airport: AirportPosition) {
+  const aircraft = feed.pilots.flatMap((pilot) => {
+    const sessionId = finite(pilot.id);
+    const latitude = finite(pilot.lastTrack?.latitude);
+    const longitude = finite(pilot.lastTrack?.longitude);
+    if (sessionId === null || latitude === null || longitude === null) {
+      return [];
+    }
+    const distance = distanceBetween(airport.lat, airport.lon, latitude, longitude);
+    if (distance > NEARBY_KM) {
+      return [];
+    }
+    const altitude = finite(pilot.lastTrack?.altitude);
+    const groundSpeed = finite(pilot.lastTrack?.groundSpeed);
+    return [
+      {
+        sessionId,
+        vid: vidOf(pilot.userId),
+        name: null,
+        callsign: text(pilot.callsign),
+        aircraft: text(pilot.flightPlan?.aircraftId),
+        departure: text(pilot.flightPlan?.departureId),
+        arrival: text(pilot.flightPlan?.arrivalId),
+        latitude,
+        longitude,
+        heading: finite(pilot.lastTrack?.heading) ?? 0,
+        altitudeFt: altitude === null ? null : Math.round(altitude),
+        groundSpeedKt: groundSpeed === null ? null : Math.round(groundSpeed),
+        onGround: pilot.lastTrack?.onGround === true,
+        distanceKm: Math.round(distance * 10) / 10,
+      },
+    ];
+  });
+  const atc = feed.atcs
+    .filter(({ callsign }) => text(callsign).startsWith(`${airport.icao}_`) || text(callsign).startsWith('RPHI_'))
+    .map((controller) => {
+      const lines = controller.atis?.lines;
+      return {
+        ...readController(controller),
+        atis: (Array.isArray(lines) ? lines : [])
+          .filter((line): line is string => typeof line === 'string')
+          .map((line) => line.trim())
+          .filter((line) => line !== '' && !VOICE_SERVER_LINE.test(line)),
+      };
+    });
+  return {
+    icao: airport.icao,
+    updatedAt: feed.updatedAt,
+    ivaoLoginEnded: false,
+    aircraft: aircraft.sort((a, b) => a.distanceKm - b.distanceKm),
+    atc: atc.sort((a, b) => compareCallsigns(true, a.callsign, b.callsign)),
+  };
+}
+
 /** Same rules as the backend's AtcService. */
 function buildAtc(feed: Whazzup) {
   const byCountry = new Map<string, DemoAtc[]>();
@@ -272,22 +383,7 @@ function buildAtc(feed: Whazzup) {
       continue;
     }
 
-    const frequency = atc.atcSession?.frequency;
-    const position = atc.atcSession?.position;
-    const rating = typeof atc.rating === 'number' ? atc.rating : 0;
-    byCountry.set(country, [
-      ...(byCountry.get(country) ?? []),
-      {
-        vid: vidOf(atc.userId),
-        name: null,
-        sessionId: typeof atc.id === 'number' ? atc.id : null,
-        callsign,
-        position: typeof position === 'string' ? position : '',
-        frequency: typeof frequency === 'number' && frequency > 0 ? frequency : null,
-        rating: RATING_LABELS[rating] ?? (rating > 10 ? 'STAFF' : 'OBS'),
-        onlineSeconds: typeof atc.time === 'number' && atc.time > 0 ? atc.time : 0,
-      },
-    ]);
+    byCountry.set(country, [...(byCountry.get(country) ?? []), readController(atc)]);
   }
 
   // The Philippines first (airports north to south), then the other countries from the nearest to the farthest.
@@ -614,6 +710,7 @@ interface DemoLookup extends Omit<AtcLookupResult, 'status' | 'lastAtcSession'> 
 }
 
 const NO_LOOKUP_DETAILS = { name: null, nameSource: null, ivaoMemberSince: null, listedSince: null } as const;
+const NO_FEED: Whazzup = { updatedAt: '', atcs: [], pilots: [] };
 /** Shown in the "Last ATC session" column; without a start time the "Date and time" column shows "-". */
 const NOT_ONLINE_SESSION = { callsign: 'Not online now', startedAt: '', endedAt: null } as const;
 
@@ -685,17 +782,18 @@ function dataUrlToBlob(dataUrl: string): Blob {
 }
 
 /**
- * Demo account (so Profile Settings can be opened): there is no backend, so any email and password
- * logs in as a dummy non-admin user, and the profile page saves into the session that is kept in this
+ * Demo account (so Profile Settings can be opened): there is no backend, so pressing Log In with any VID
+ * logs in as a dummy non-admin user with the ATC Bookings access (IVAO's log-in page is skipped), and the profile page saves into the session that is kept in this
  * browser's localStorage. Nothing is sent anywhere.
  */
 const DEMO_SESSION_HOURS = 12;
+const DEMO_VID = '100211';
 const DEMO_THEMES: readonly string[] = ['light', 'dark', 'system'];
 const DEMO_NAME_FIELDS = ['nickname', 'first_name', 'middle_name', 'last_name', 'suffix'] as const;
 
-function demoUser(loginEmail: string): Record<string, unknown> {
+function demoUser(loginVid: string): Record<string, unknown> {
   return {
-    login_email: loginEmail,
+    login_vid: loginVid,
     nickname: 'Demo',
     first_name: 'Juan',
     middle_name: 'Santos',
@@ -703,7 +801,7 @@ function demoUser(loginEmail: string): Record<string, unknown> {
     suffix: null,
     is_admin: false,
     manage_all_data: false,
-    manage_data_codes: [],
+    manage_data_codes: ['ATC_BOOKINGS'],
     is_event_approver: false,
     can_edit_events_on_approval: false,
     ui_theme: 'light',
@@ -725,15 +823,29 @@ function demoAccountResponse(method: string, path: string, body: unknown): Obser
   const unauthorized = () =>
     throwError(() => new HttpErrorResponse({ status: 401, error: { message: 'Please log in again.' } }));
 
-  if (method === 'POST' && path === '/admin-auth/login') {
-    const submitted = new URLSearchParams(typeof body === 'string' ? body : '').get('login_email')?.trim();
+  const signIn = (loginVid: unknown) => {
     const now = Date.now();
     return ok({
       token: 'demo-session',
       expires_at: new Date(now + DEMO_SESSION_HOURS * 3600 * 1000).toISOString(),
       server_time: new Date(now).toISOString(),
-      user: demoUser(submitted || 'demo@example.com'),
+      user: demoUser(typeof loginVid === 'string' && loginVid.trim() ? loginVid.trim() : DEMO_VID),
     });
+  };
+
+  if (method === 'POST' && path === '/admin-auth/login') {
+    return signIn(new URLSearchParams(typeof body === 'string' ? body : '').get('login_vid'));
+  }
+
+  // The real site leaves for IVAO's log-in page here; the demo goes straight to the page IVAO would come back to.
+  if (method === 'POST' && path === '/admin-auth/ivao/start') {
+    const { redirect_uri: redirectUri } = body as { redirect_uri: string };
+    const state = crypto.randomUUID();
+    return ok({ authorize_url: `${redirectUri}?code=demo&state=${state}`, state, code_verifier: 'demo' });
+  }
+
+  if (method === 'POST' && path === '/admin-auth/ivao/login') {
+    return signIn((body as { vid?: unknown } | null)?.vid);
   }
 
   if (method === 'GET' && path === '/admin-auth/session') {
@@ -810,6 +922,83 @@ function demoPhotoResponse(method: string, body: unknown): Observable<HttpEvent<
   );
 }
 
+/** Position, frequency name, frequency, name, VID, rating, start (hours from now), hours, type: made up. */
+const SAMPLE_BOOKINGS = [
+  ['RPHI_CTR', 'Manila Control', 119.3, 'Juan Dela Cruz', '100211', 'ADC', -1, 3, null],
+  ['RPLL_APP', 'Manila Approach', 124.4, 'Maria Santos', '100342', 'ADC', 22, 3, null],
+  ['RPLL_TWR', 'Manila Tower', 118.1, 'Paolo Reyes', '100455', 'AS3', 47, 2, 'training'],
+  ['RPVM_TWR', 'Mactan Tower', 118.1, 'Ana Lim', '100561', 'AS3', 70, 2.5, null],
+  ['RPLL_GND', 'Manila Ground', 121.8, 'Carlo Garcia', '100618', 'AS2', 143, 2, 'exam'],
+] as const;
+
+/** The ATC Bookings page while the Worker is not deployed: 5 made-up bookings, and nothing can be sent or saved. */
+function sampleBookingsResponse(method: string, action: string, params: URLSearchParams): Observable<HttpEvent<unknown>> {
+  const notSetUp = 'Sending to Discord is not set up in the public demo yet. These bookings are made up.';
+  if (method !== 'GET') {
+    return throwError(() => new HttpErrorResponse({ status: 503, error: { message: notSetUp } }));
+  }
+  const ok = (body: unknown) => of(new HttpResponse({ status: 200, body }));
+  if (action === '/auto-send') {
+    return ok({
+      is_active: false,
+      send_times: [],
+      days: 7,
+      send_when_empty: false,
+      next_posts: [],
+      last_result: null,
+      last_problem: '',
+      last_result_at: null,
+    });
+  }
+  if (action === '/discord-preview') {
+    const days = Number(params.get('days'));
+    return ok({
+      message: {
+        title: days === 1 ? 'ATC Bookings Today' : `ATC Bookings: Next ${days} Days`,
+        period: 'Sample',
+        days: [
+          {
+            label: 'Sample day',
+            entries: SAMPLE_BOOKINGS.slice(1, 3).map(([position, name, frequency, controller, vid, , , , type]) => ({
+              position,
+              station: `${name} · ${frequency.toFixed(3)}`,
+              times: '1200Z-1400Z | 20:00-22:00 PHT',
+              controller: `${controller} (${vid})`,
+              type: type === 'training' ? 'Training' : '',
+            })),
+          },
+        ],
+      },
+      booking_count: 2,
+      post_count: 1,
+      blocked_reason: notSetUp,
+      cooldown_seconds: 600,
+    });
+  }
+  const isPast = params.get('range') === 'past';
+  const hourMs = 60 * 60 * 1000;
+  const thisHour = Math.floor(Date.now() / hourMs) * hourMs;
+  const bookings = SAMPLE_BOOKINGS.map(([position, name, frequency, controller, vid, rating, from, hours, type], index) => {
+    const start = thisHour + (isPast ? -(index + 1) * 5 * 24 : from) * hourMs;
+    return {
+      id: index + 1,
+      position,
+      frequency_name: name,
+      frequency,
+      name: controller,
+      vid,
+      rating,
+      division: 'PH',
+      start_at: new Date(start).toISOString(),
+      end_at: new Date(start + hours * hourMs).toISOString(),
+      type,
+      voice: true,
+      booked_at: new Date(start - 72 * hourMs).toISOString(),
+    };
+  });
+  return ok({ bookings, updated_at: new Date().toISOString(), failed_days: [] });
+}
+
 export const demoDataInterceptor: HttpInterceptorFn = (req, next) => {
   const apiBase = environment.apiUrl.replace(/\/$/, '');
   const path = req.url.startsWith(apiBase) ? req.url.slice(apiBase.length).split('?')[0] : null;
@@ -817,6 +1006,17 @@ export const demoDataInterceptor: HttpInterceptorFn = (req, next) => {
   const account = path === null ? null : demoAccountResponse(req.method, path, req.body);
   if (account !== null) {
     return account;
+  }
+
+  if (path?.startsWith(ATC_BOOKINGS_PATH)) {
+    // Like the real site: only for who logged in (as the dummy user).
+    if (readDemoSessionUser() === null) {
+      return throwError(() => new HttpErrorResponse({ status: 401, error: { message: 'Please log in again.' } }));
+    }
+    const action = path.slice(ATC_BOOKINGS_PATH.length);
+    return ATC_LOOKUP_WORKER_URL === ''
+      ? sampleBookingsResponse(req.method, action, new URLSearchParams(req.params.toString()))
+      : next(req.clone({ url: `${ATC_LOOKUP_WORKER_URL}/atc-bookings${action}`, headers: new HttpHeaders() }));
   }
 
   const approvalAction = path === null ? null : /^\/event-approvals\/(\d+)\/(approve|dismiss)$/.exec(path);
@@ -831,6 +1031,31 @@ export const demoDataInterceptor: HttpInterceptorFn = (req, next) => {
       next(req.clone({ method: 'GET', url, body: null, headers: new HttpHeaders() })).pipe(
         filter((event): event is HttpResponse<unknown> => event instanceof HttpResponse),
       );
+    if (ATC_LOOKUP_WORKER_URL !== '') {
+      const ask = (batch: string[]) =>
+        next(req.clone({ url: ATC_LOOKUP_WORKER_URL, body: { vids: batch }, headers: new HttpHeaders() })).pipe(
+          filter((event): event is HttpResponse<unknown> => event instanceof HttpResponse),
+          map((event) => (event.body as { rows: AtcLookupResult[] }).rows),
+        );
+      return get(ATC_LOOKUP_FILE).pipe(
+        switchMap((samples) => {
+          const sampleVids = new Set((samples.body as DemoLookup[]).map((record) => record.vid));
+          const real = vids.filter((vid) => !sampleVids.has(vid));
+          const batches = Array.from({ length: Math.ceil(real.length / LOOKUP_BATCH_SIZE) }, (_, i) =>
+            ask(real.slice(i * LOOKUP_BATCH_SIZE, (i + 1) * LOOKUP_BATCH_SIZE)),
+          );
+          return (batches.length > 0 ? forkJoin(batches) : of([])).pipe(
+            map((answers) => {
+              const samplesAsked = vids.filter((vid) => sampleVids.has(vid));
+              const sampleRows = buildAtcLookup(samples.body, NO_FEED, samplesAsked).rows;
+              const found = new Map([...answers.flat(), ...sampleRows].map((row) => [row.vid, row]));
+              const rows = vids.flatMap((vid) => found.get(vid) ?? []);
+              return new HttpResponse({ status: 200, body: { rows } });
+            }),
+          );
+        }),
+      );
+    }
     return forkJoin([get(ATC_LOOKUP_FILE), loadFeed(() => get(IVAO_WHAZZUP_API))]).pipe(
       map(([samples, feed]) => new HttpResponse({ status: 200, body: buildAtcLookup(samples.body, feed, vids) })),
     );
@@ -887,6 +1112,14 @@ export const demoDataInterceptor: HttpInterceptorFn = (req, next) => {
           new HttpResponse({ status: 200, body: path === '/pilots/online' ? buildPilots(feed) : buildAtc(feed) }),
       ),
     );
+  }
+
+  const traffic = path === null ? null : /^\/airport-traffic\/([^/]+)$/.exec(path);
+  if (traffic !== null) {
+    const airport = PHILIPPINE_AIRPORTS.find(({ icao }) => icao === decodeURIComponent(traffic[1]).toUpperCase());
+    return airport
+      ? loadFeed(download).pipe(map((feed) => new HttpResponse({ status: 200, body: buildAirportTraffic(feed, airport) })))
+      : throwError(() => new HttpErrorResponse({ status: 404, error: { message: 'This is not a known Philippine airport.' } }));
   }
 
   const weather = path === null ? null : /^\/weather\/([^/]+)\/(metar|taf|model|notam)$/.exec(path);

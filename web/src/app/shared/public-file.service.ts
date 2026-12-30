@@ -13,6 +13,13 @@ import { getAuthHeader } from '../app';
 export class PublicFileService {
   private readonly http = inject(HttpClient);
 
+  /** Fetches a file to show it inside a page. */
+  load(url: string, mimetype: string): Observable<Blob> {
+    return this.http
+      .get(url, { headers: new HttpHeaders({ Authorization: getAuthHeader() }), responseType: 'blob' })
+      .pipe(map((blob) => new Blob([blob], { type: mimetype })));
+  }
+
   /**
    * Call this directly from the click: a tab opened after the file arrives can be blocked as a pop-up, so for `view` the
    * tab is opened now and pointed at the file later. Subscribe to start the download; errors are passed on.
@@ -20,33 +27,31 @@ export class PublicFileService {
   open(url: string, fileName: string, mimetype: string, mode: 'view' | 'download'): Observable<void> {
     const viewer = mode === 'view' ? window.open('', '_blank') : null;
 
-    return this.http
-      .get(url, { headers: new HttpHeaders({ Authorization: getAuthHeader() }), responseType: 'blob' })
-      .pipe(
-        tap((blob) => {
-          const objectUrl = URL.createObjectURL(new Blob([blob], { type: mimetype }));
-          if (viewer) {
-            viewer.location.href = objectUrl;
+    return this.load(url, mimetype).pipe(
+      tap((blob) => {
+        const objectUrl = URL.createObjectURL(blob);
+        if (viewer) {
+          viewer.location.href = objectUrl;
+        } else {
+          const link = document.createElement('a');
+          link.href = objectUrl;
+          if (mode === 'download') {
+            link.download = fileName;
           } else {
-            const link = document.createElement('a');
-            link.href = objectUrl;
-            if (mode === 'download') {
-              link.download = fileName;
-            } else {
-              link.target = '_blank';
-              link.rel = 'noopener';
-            }
-            link.click();
+            link.target = '_blank';
+            link.rel = 'noopener';
           }
+          link.click();
+        }
 
-          // Give the browser time to load the file before the temporary address is released.
-          setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
-        }),
-        map(() => undefined),
-        catchError((error) => {
-          viewer?.close();
-          return throwError(() => error);
-        }),
-      );
+        // Give the browser time to load the file before the temporary address is released.
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      }),
+      map(() => undefined),
+      catchError((error) => {
+        viewer?.close();
+        return throwError(() => error);
+      }),
+    );
   }
 }

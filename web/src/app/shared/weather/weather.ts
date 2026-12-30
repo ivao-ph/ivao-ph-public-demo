@@ -1,5 +1,5 @@
 import { CommonModule, DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 
 import { Notam, WeatherService } from '../../services/weather.service';
 import { PHILIPPINE_AIRPORTS } from '../philippine-airports';
@@ -14,10 +14,26 @@ import { decodeNotam } from './notam-decoder';
   standalone: true,
   imports: [CommonModule, DatePipe],
   templateUrl: './weather.html',
-  styles: ':host { display: block; }',
+  styles: `
+    :host {
+      display: block;
+    }
+
+    .weather-reload-row {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 0.5rem;
+    }
+  `,
 })
 export class WeatherComponent {
   private readonly weather = inject(WeatherService);
+
+  /**
+   * The Airports page chooses the airport itself and shows the weather and the NOTAMs on two tabs: 'weather' or 'notams'
+   * leaves out the heading, the search field and the other part.
+   */
+  readonly part = input<'all' | 'weather' | 'notams'>('all');
 
   /** Suggestions for the lookup's ICAO field. */
   readonly airports = PHILIPPINE_AIRPORTS;

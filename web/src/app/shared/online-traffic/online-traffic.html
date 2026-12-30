@@ -42,11 +42,10 @@
             <td>
               <a
                 class="track-link"
-                [href]="webeyeTrackUrl(pilot.callsign)"
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Track on IVAO Webeye"
-                [attr.aria-label]="'Track ' + pilot.callsign + ' on IVAO Webeye'"
+                routerLink="/live-traffic"
+                [queryParams]="{ callsign: pilot.callsign }"
+                title="Track on Live Traffic"
+                [attr.aria-label]="'Track ' + pilot.callsign + ' on Live Traffic'"
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <path
@@ -61,7 +60,7 @@
     </div>
     <p class="home-note" *ngIf="pilotsUpdatedAt() as updatedAt">
       Last updated {{ updatedAt | date: 'HH:mm' : 'UTC' }}Z, refreshed every minute. For the full picture, open
-      <a [href]="webeyeUrl" target="_blank" rel="noopener noreferrer">Live Traffic</a>.
+      <a routerLink="/live-traffic">Live Traffic</a>.
     </p>
   </section>
 </ng-template>
@@ -109,11 +108,10 @@
               <td>
                 <a
                   class="track-link"
-                  [href]="webeyeAtcUrl(atc)"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Track on IVAO Webeye"
-                  [attr.aria-label]="'Track ' + atc.callsign + ' on IVAO Webeye'"
+                  routerLink="/live-traffic"
+                  [queryParams]="{ atcId: atc.sessionId }"
+                  title="Track on Live Traffic"
+                  [attr.aria-label]="'Track ' + atc.callsign + ' on Live Traffic'"
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                     <path

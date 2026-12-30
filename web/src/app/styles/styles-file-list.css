@@ -1,4 +1,4 @@
-/* The list of files on the public Documents and Charts pages: one card per file with its View / Download buttons. */
+/* The list of files on the public Documents and Airports pages: one card per file with its View / Download buttons. */
 .file-list {
   display: grid;
   gap: 0.75rem;

@@ -1,0 +1,21 @@
+<section class="live-traffic" aria-labelledby="live-traffic-title">
+  <div class="live-traffic__bar">
+    <div class="live-traffic__heading">
+      <h1 id="live-traffic-title">Live Traffic</h1>
+      <span role="status">{{ view()?.note }}</span>
+    </div>
+    <a
+      class="universal-button universal-button--edit live-traffic__open"
+      [href]="newTabUrl()"
+      target="_blank"
+      rel="noopener noreferrer"
+      >Open in new tab</a
+    >
+  </div>
+  <!-- A new frame for each map: changing the address of a frame would add a step to the browser's Back button. -->
+  @for (map of view() ? [view()!] : []; track map) {
+    <iframe [src]="map.url" title="IVAO Webeye live map" allow="fullscreen"></iframe>
+  } @empty {
+    <p class="live-traffic__loading">Loading the map...</p>
+  }
+</section>

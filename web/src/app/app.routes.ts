@@ -5,7 +5,7 @@ import { authSessionGuard } from './guards/auth-session.guard';
 import { dataManagementAccessGuard } from './guards/data-management-access.guard';
 import { CHARTS_PAGE_ENABLED } from './shared/public-charts';
 
-// Public pages (no sign-in): home, members, pilots-lounge, atc-lounge, documents, charts, sceneries, contacts, privacy-policy, upload-file (opened from a QR code), login, forgot-password, set-password.
+// Public pages (no sign-in): home, members, pilots-lounge, atc-lounge, documents, airports (and its old address, charts), sceneries, live-traffic, contacts, privacy-policy, upload-file (opened from a QR code), login, login/ivao (IVAO's log-in page comes back here), forgot-password, set-password.
 // Signed-in pages: profile-settings and atc-session-lookup (any user), data-management (+ its pages, by access code) and the admin pages (admins).
 // Keep the public list in sync with AdminAuthService.isPublicRoute.
 export const routes: Routes = [
@@ -31,13 +31,19 @@ export const routes: Routes = [
     path: 'documents',
     loadComponent: () => import('./pages/documents/documents').then((m) => m.DocumentsComponent),
   },
-  // Switched off (CHARTS_PAGE_ENABLED): old links and bookmarks go to the Pilot's Lounge, which has the Charts search.
+  // The Airports page. While CHARTS_PAGE_ENABLED is false, it leads to the Pilot's Lounge, which has the Charts search.
   CHARTS_PAGE_ENABLED
-    ? { path: 'charts', loadComponent: () => import('./pages/charts/charts').then((m) => m.ChartsComponent) }
-    : { path: 'charts', redirectTo: 'pilots-lounge' },
+    ? { path: 'airports', loadComponent: () => import('./pages/charts/charts').then((m) => m.ChartsComponent) }
+    : { path: 'airports', redirectTo: 'pilots-lounge' },
+  // The page's address before it was renamed; the airport and the tab in an old link are kept.
+  { path: 'charts', redirectTo: CHARTS_PAGE_ENABLED ? 'airports' : 'pilots-lounge' },
   {
     path: 'sceneries',
     loadComponent: () => import('./pages/sceneries/sceneries').then((m) => m.SceneriesComponent),
+  },
+  {
+    path: 'live-traffic',
+    loadComponent: () => import('./pages/live-traffic/live-traffic').then((m) => m.LiveTrafficComponent),
   },
   {
     path: 'contacts',
@@ -55,11 +61,16 @@ export const routes: Routes = [
 
   { path: 'login', component: LoginComponent },
   {
+    // Registered at IVAO as the return address of the website's client ID: do not rename.
+    path: 'login/ivao',
+    loadComponent: () => import('./pages/login/ivao-callback/ivao-callback').then((m) => m.IvaoCallbackComponent),
+  },
+  {
     path: 'set-password',
     loadComponent: () => import('./pages/login/set-password/set-password').then((m) => m.SetPasswordComponent),
   },
   {
-    // The page stays in place, but the login page hides its link while email sending is off (forgotPasswordEnabled).
+    // Not linked: only the built-in admin has a password, everybody else logs in with IVAO.
     path: 'forgot-password',
     loadComponent: () => import('./pages/login/forgot-password/forgot-password').then((m) => m.ForgotPasswordComponent),
   },
@@ -92,7 +103,7 @@ export const routes: Routes = [
     canActivate: [adminRoleGuard],
   },
   {
-    path: 'admin/manage_user/:loginEmail',
+    path: 'admin/manage_user/:loginVid',
     loadComponent: () => import('./pages/admin/manage_user/manage_user').then((m) => m.ManageUserComponent),
     canActivate: [adminRoleGuard],
   },
@@ -114,6 +125,8 @@ export const routes: Routes = [
         (m) => m.AirportParkingManageComponent,
       ),
     canActivate: [dataManagementAccessGuard],
+    // Moves made on its map that are not saved yet.
+    canDeactivate: [(page: { canLeave(): boolean | Promise<boolean> }) => page.canLeave()],
     data: { manageCode: 'AIRPORT_PARKING' },
   },
   {
@@ -124,6 +137,13 @@ export const routes: Routes = [
       ),
     canActivate: [dataManagementAccessGuard],
     data: { manageCode: 'AIRPORT_TERMINALS' },
+  },
+  {
+    path: 'atc-bookings-manage',
+    loadComponent: () =>
+      import('./pages/data-management/atc-bookings/atc-bookings-manage').then((m) => m.AtcBookingsManageComponent),
+    canActivate: [dataManagementAccessGuard],
+    data: { manageCode: 'ATC_BOOKINGS' },
   },
   {
     path: 'charts-manage',

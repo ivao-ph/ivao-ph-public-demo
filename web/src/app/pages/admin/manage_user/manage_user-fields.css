@@ -32,6 +32,11 @@
   border-color: var(--validation-error-color, #c91636) !important;
 }
 
+/* "(optional)" stays on the line of its label. */
+.manage-user-form .universal-input-field .universal-helper-text-gray {
+  display: inline;
+}
+
 .manage-user-form .password-peek-field {
   display: flex;
   align-items: center;
@@ -191,7 +196,7 @@
   outline: none;
 }
 
-.replicate-role-results__email {
+.replicate-role-results__login {
   font-size: 0.95rem;
   font-weight: 600;
   color: var(--c-ink);

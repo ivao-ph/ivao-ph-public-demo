@@ -1,12 +1,11 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectorRef, Component, NgZone, inject } from '@angular/core';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { ChangeDetectorRef, Component, ElementRef, HostListener, NgZone, ViewChild, inject } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { TimeoutError, finalize, timeout } from 'rxjs';
 
-import { environment } from '../../../environments/environment';
 import { AdminAuthService } from '../../services/admin-auth.service';
 import { BoardingPassComponent } from '../../shared/boarding-pass/boarding-pass';
 import {
@@ -17,26 +16,20 @@ import {
 import { PopupMessageComponent } from '../../shared/popup/popup-message';
 import { SkyBackdropComponent } from '../../shared/sky-backdrop/sky-backdrop';
 
-const BASIC_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const VID_PATTERN = /^\d{3,10}$/;
+/** The built-in Administrator: the one account that logs in with a password instead of with IVAO. */
+const ADMIN_LOGIN = 'admin';
 const PASSWORD_NOT_SET_CODE = 'PASSWORD_NOT_SET';
 const PASSWORD_DECRYPTION_FAILED_CODE = 'PASSWORD_DECRYPTION_FAILED';
 const PASSWORD_DECRYPTION_ERROR = 'unsupported state or unable to authenticate data';
-/** The way out of an unverifiable password depends on whether email password reset is switched on. */
-const PASSWORD_NOT_VERIFIED_MESSAGE = environment.forgotPasswordEnabled
-  ? 'Your password could not be verified. Please use the "Forgot password?" link to set a new password, then try again.'
-  : 'Your password could not be verified. Please ask an administrator to reset your password, then try again.';
+const PASSWORD_NOT_VERIFIED_MESSAGE =
+  'Your password could not be verified. Please ask an administrator to reset your password, then try again.';
 
+/** Log In: a VID leads to IVAO's own log-in page; "admin" shows a password field instead. */
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [
-    PopupMessageComponent,
-    CommonModule,
-    ReactiveFormsModule,
-    RouterLink,
-    SkyBackdropComponent,
-    BoardingPassComponent,
-  ],
+  imports: [PopupMessageComponent, CommonModule, ReactiveFormsModule, SkyBackdropComponent, BoardingPassComponent],
   templateUrl: './login.html',
   styleUrl: './login.css',
 })
@@ -50,12 +43,16 @@ export class LoginComponent {
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
 
   readonly form = this.fb.nonNullable.group({
-    login_email: ['', [Validators.required, this.loginEmailOrAdminValidator]],
-    login_password: ['', [Validators.required]],
+    login_vid: [''],
+    login_password: [''],
   });
 
-  /** The "Forgot password?" link is hidden while email sending is off (see environment.forgotPasswordEnabled). */
-  readonly forgotPasswordEnabled = environment.forgotPasswordEnabled;
+  @ViewChild('passwordInput') private passwordInput?: ElementRef<HTMLInputElement>;
+
+  /** The message under a field; empty while it is fine. */
+  vidError = '';
+  passwordError = '';
+  isPasswordShown = false;
   isLoading = false;
   isCheckingSession = true;
   feedbackMessage = '';
@@ -64,6 +61,18 @@ export class LoginComponent {
 
   constructor() {
     this.title.setTitle('IVAO Philippines - Log In');
+
+    // A changed VID starts over: the password field belongs to "admin" only.
+    this.form.controls.login_vid.valueChanges.subscribe(() => {
+      this.vidError = '';
+      if (this.isPasswordShown) {
+        this.isPasswordShown = false;
+        this.isPasswordPeekActive = false;
+        this.passwordError = '';
+        this.form.controls.login_password.reset();
+      }
+    });
+    this.form.controls.login_password.valueChanges.subscribe(() => (this.passwordError = ''));
 
     this.authService.revalidateSession(true).subscribe((isValid) => {
       if (isValid) {
@@ -97,17 +106,57 @@ export class LoginComponent {
       return;
     }
 
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
+    const vid = this.form.controls.login_vid.value.trim();
+    if (vid.toLowerCase() === ADMIN_LOGIN) {
+      this.submitAdmin();
+      return;
+    }
+
+    if (!VID_PATTERN.test(vid)) {
+      this.vidError = vid ? 'Enter a valid IVAO VID.' : 'IVAO VID is required.';
       return;
     }
 
     this.setLoading(true);
     this.setFeedbackMessage('', false);
-
-    const payload = this.form.getRawValue();
     this.authService
-      .login(payload.login_email, payload.login_password)
+      .startIvaoLogin(vid)
+      .pipe(timeout(LoginComponent.LOGIN_REQUEST_TIMEOUT_MS))
+      .subscribe({
+        // On success the browser is leaving for IVAO's page, so the page stays busy.
+        error: (error: unknown) => {
+          this.setLoading(false);
+          this.showLoginError(error);
+        },
+      });
+  }
+
+  /** The browser's Back button can bring this page back as it was left: still busy. */
+  @HostListener('window:pageshow', ['$event'])
+  onPageShow(event: PageTransitionEvent): void {
+    if (event.persisted) {
+      this.setLoading(false);
+    }
+  }
+
+  private submitAdmin(): void {
+    if (!this.isPasswordShown) {
+      this.isPasswordShown = true;
+      this.changeDetectorRef.detectChanges();
+      this.passwordInput?.nativeElement.focus();
+      return;
+    }
+
+    const password = this.form.controls.login_password.value;
+    if (!password) {
+      this.passwordError = 'Password is required.';
+      return;
+    }
+
+    this.setLoading(true);
+    this.setFeedbackMessage('', false);
+    this.authService
+      .login(ADMIN_LOGIN, password)
       .pipe(
         timeout(LoginComponent.LOGIN_REQUEST_TIMEOUT_MS),
         finalize(() => {
@@ -120,34 +169,36 @@ export class LoginComponent {
             this.router.navigate(['/home']);
           });
         },
-        error: (error: unknown) => {
-          if (error instanceof TimeoutError) {
-            this.setFeedbackMessage('Login request timed out. Please check your connection and try again.', false);
-            return;
-          }
-
-          if (!(error instanceof HttpErrorResponse)) {
-            this.setFeedbackMessage('Unable to log in right now. Please try again.', false);
-            return;
-          }
-
-          if (error.error?.code === PASSWORD_DECRYPTION_FAILED_CODE) {
-            this.setFeedbackMessage(PASSWORD_NOT_VERIFIED_MESSAGE, false);
-            return;
-          }
-
-          if (error.error?.code === PASSWORD_NOT_SET_CODE) {
-            this.ngZone.run(() => {
-              this.router.navigate(['/set-password'], {
-                fragment: `token=${encodeURIComponent(error.error.setup_token)}`,
-              });
-            });
-            return;
-          }
-
-          this.setFeedbackMessage(this.buildLoginErrorMessage(error), false);
-        },
+        error: (error: unknown) => this.showLoginError(error),
       });
+  }
+
+  private showLoginError(error: unknown): void {
+    if (error instanceof TimeoutError) {
+      this.setFeedbackMessage('Login request timed out. Please check your connection and try again.', false);
+      return;
+    }
+
+    if (!(error instanceof HttpErrorResponse)) {
+      this.setFeedbackMessage('Unable to log in right now. Please try again.', false);
+      return;
+    }
+
+    if (error.error?.code === PASSWORD_DECRYPTION_FAILED_CODE) {
+      this.setFeedbackMessage(PASSWORD_NOT_VERIFIED_MESSAGE, false);
+      return;
+    }
+
+    if (error.error?.code === PASSWORD_NOT_SET_CODE) {
+      this.ngZone.run(() => {
+        this.router.navigate(['/set-password'], {
+          fragment: `token=${encodeURIComponent(error.error.setup_token)}`,
+        });
+      });
+      return;
+    }
+
+    this.setFeedbackMessage(this.buildLoginErrorMessage(error), false);
   }
 
   activatePasswordPeek(event: PointerEvent): void {
@@ -201,8 +252,6 @@ export class LoginComponent {
 
       if (normalizedMessage.includes(PASSWORD_DECRYPTION_ERROR)) {
         return PASSWORD_NOT_VERIFIED_MESSAGE;
-      } else if (normalizedMessage.includes('must be an email')) {
-        return 'Enter a valid email address.';
       } else if (normalizedMessage.includes('failed to fetch')) {
         return NETWORK_UNAVAILABLE_MESSAGE;
       } else if (normalizedMessage.includes('cannot post') && normalizedMessage.includes('/api/admin-auth/login')) {
@@ -238,6 +287,7 @@ export class LoginComponent {
   private setLoading(isLoading: boolean): void {
     this.ngZone.run(() => {
       this.isLoading = isLoading;
+      this.changeDetectorRef.markForCheck();
     });
   }
 
@@ -247,19 +297,5 @@ export class LoginComponent {
       this.isSuccess = success;
       this.changeDetectorRef.markForCheck();
     });
-  }
-
-  private loginEmailOrAdminValidator(control: AbstractControl): ValidationErrors | null {
-    const value = String(control.value || '').trim();
-
-    if (!value) {
-      return null;
-    }
-
-    if (value.toLowerCase() === 'admin') {
-      return null;
-    }
-
-    return BASIC_EMAIL_PATTERN.test(value) ? null : { email: true };
   }
 }

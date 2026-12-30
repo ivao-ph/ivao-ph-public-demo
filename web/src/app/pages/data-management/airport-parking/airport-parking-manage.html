@@ -29,9 +29,26 @@
       </div>
     </div>
 
+    <div class="view-bar">
+      <div class="segments" role="group" aria-label="View">
+        <button type="button" [attr.aria-pressed]="view() === 'table'" (click)="openTable()">Table</button>
+        <button type="button" [attr.aria-pressed]="view() === 'map'" (click)="view.set('map')">Map</button>
+      </div>
+      @if (view() === 'map') {
+        <app-airport-picker [icao]="editor.icao()" (chosen)="editor.openAirport($event)" />
+        <div class="segments" role="group" aria-label="Map tool">
+          @for (tool of mapTools; track tool.id) {
+            <button type="button" [attr.aria-pressed]="editor.tool() === tool.id" (click)="editor.setTool(tool.id)">
+              {{ tool.label }}
+            </button>
+          }
+        </div>
+      }
+    </div>
+
     <div
       class="route-loading-overlay route-loading-overlay--inline"
-      *ngIf="isLoading"
+      *ngIf="isLoading && !(view() === 'map' && hasLoaded())"
       role="status"
       aria-live="polite"
       [attr.aria-label]="messages.loading('Parking Spots')"
@@ -42,7 +59,20 @@
     <app-popup-message type="error" [message]="errorMessage" (closed)="errorMessage = ''" />
     <app-popup-message type="success" [message]="successMessage" (closed)="successMessage = ''" />
 
-    <div class="table-wrap table-wrap--admin table-wrap--compact" *ngIf="!isLoading && !loadFailed">
+    @if (view() === 'map' && hasLoaded()) {
+      <app-airport-parking-map
+        [terminals]="mapTerminals()"
+        (spotChosen)="edit($event)"
+        (placeChosen)="addAt($event)"
+        (movesSaved)="saveMoves()"
+        (bulkChosen)="changeSelected($event)"
+      />
+    }
+
+    <div
+      class="table-wrap table-wrap--admin table-wrap--compact"
+      *ngIf="view() === 'table' && !isLoading && !loadFailed"
+    >
       <app-table-pagination [pager]="pager"></app-table-pagination>
       <table>
         <thead>

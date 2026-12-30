@@ -12,6 +12,7 @@ export const VALIDATION_MESSAGES = {
   invalidDiscordWebhookUrl: 'Enter a valid Discord webhook URL (https://discord.com/api/webhooks/<id>/<token>).',
   invalidFacebookPageAccessToken: 'Enter a valid Facebook Page access token.',
   invalidFacebookPageId: 'Enter a valid Facebook Page ID (digits only).',
+  invalidIvaoApiKey: 'Enter a valid IVAO API key.',
   invalidSuffix: 'Enter a valid suffix (Jr., Sr., I, II, III, IV, V, VI, VII, VIII, IX, X).',
   invalidSuffixShort: 'Enter a valid suffix',
   invalidVid: 'Enter a valid VID (3 to 10 digits).',

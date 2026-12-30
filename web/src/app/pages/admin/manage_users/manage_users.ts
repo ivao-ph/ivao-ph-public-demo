@@ -13,14 +13,15 @@ import { environment } from '../../../../environments/environment';
 import { PopupMessageComponent } from '../../../shared/popup/popup-message';
 
 interface AdminUserRow {
-  login_email: string;
+  /** The VID the user logs in with, or "admin". */
+  login_vid: string;
+  email: string;
   login_name: string;
   nickname: string | null;
   first_name: string | null;
   middle_name: string | null;
   last_name: string | null;
   suffix: string | null;
-  vid: string;
   role_title: string;
   is_active: boolean;
   is_admin: boolean;
@@ -28,7 +29,7 @@ interface AdminUserRow {
   manage_data_codes: string[];
 }
 
-type AdminUserColumnKey = 'login_email' | 'name' | 'vid' | 'role_title' | 'is_active' | 'is_admin' | 'data_manage';
+type AdminUserColumnKey = 'login_vid' | 'name' | 'email' | 'role_title' | 'is_active' | 'is_admin' | 'data_manage';
 type SortDirection = 'asc' | 'desc';
 
 const ADMIN_USERS_API = `${environment.apiUrl.replace(/\/$/, '')}/admin-users`;
@@ -52,9 +53,9 @@ export class ManageUsersComponent implements OnInit {
 
   users: AdminUserRow[] = [];
   columnFilters: Record<AdminUserColumnKey, string> = {
-    login_email: '',
+    login_vid: '',
     name: '',
-    vid: '',
+    email: '',
     role_title: '',
     is_active: '',
     is_admin: '',
@@ -78,20 +79,20 @@ export class ManageUsersComponent implements OnInit {
   }
 
   // Only the Administrator can edit the "admin" record; other admin users get a view-only page.
-  isViewOnly(loginEmail: string): boolean {
+  isViewOnly(loginVid: string): boolean {
     const isTargetAdmin =
-      String(loginEmail || '')
+      String(loginVid || '')
         .trim()
         .toLowerCase() === 'admin';
-    const currentLogin = String(this.authService.getCurrentUser()?.login_email || '')
+    const currentLogin = String(this.authService.getCurrentUser()?.login_vid || '')
       .trim()
       .toLowerCase();
 
     return isTargetAdmin && currentLogin !== 'admin';
   }
 
-  editUser(loginEmail: string): void {
-    this.router.navigate(['/admin/manage_user', encodeURIComponent(loginEmail)]);
+  editUser(loginVid: string): void {
+    this.router.navigate(['/admin/manage_user', encodeURIComponent(loginVid)]);
   }
 
   get filteredUsers(): AdminUserRow[] {
@@ -141,9 +142,9 @@ export class ManageUsersComponent implements OnInit {
 
   clearFilters(): void {
     this.columnFilters = {
-      login_email: '',
+      login_vid: '',
       name: '',
-      vid: '',
+      email: '',
       role_title: '',
       is_active: '',
       is_admin: '',
@@ -201,12 +202,12 @@ export class ManageUsersComponent implements OnInit {
 
   private getColumnValue(user: AdminUserRow, column: AdminUserColumnKey): string {
     switch (column) {
-      case 'login_email':
-        return user.login_email || '';
+      case 'login_vid':
+        return user.login_vid || '';
       case 'name':
         return this.getDisplayName(user);
-      case 'vid':
-        return user.vid || '';
+      case 'email':
+        return user.email || '';
       case 'role_title':
         return user.role_title || '';
       case 'is_active':

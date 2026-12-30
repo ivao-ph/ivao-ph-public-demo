@@ -1,0 +1,30 @@
+<div class="airport-map" #box>
+  <div #host class="airport-map__view" role="region" aria-label="Airport map"></div>
+  <div class="airport-map__tools">
+    <button type="button" [attr.aria-pressed]="showGates()" (click)="showGates.set(!showGates())">Gates</button>
+    <button type="button" [attr.aria-pressed]="showAircraft()" (click)="showAircraft.set(!showAircraft())">
+      Aircraft
+    </button>
+    @if (canGoFullScreen) {
+      <button type="button" (click)="toggleFullScreen()">
+        {{ isFullScreen() ? 'Exit full screen' : 'Full screen' }}
+      </button>
+    }
+  </div>
+</div>
+<ul class="airport-map__legend" aria-label="Map legend">
+  <li><span class="key key--parked"></span>Aircraft on the ground</li>
+  <li><span class="key key--flying"></span>Aircraft flying</li>
+  @if (spots().length > 0) {
+    <li><span class="key key--spot"></span>Gate or stand</li>
+  }
+  @if (hasSimulatorSpots()) {
+    <li><span class="key key--spot key--simulator"></span>Simulator data (X-Plane)</li>
+  }
+  @if (data()?.taxiwayLabels?.length) {
+    <li><span class="key key--taxiway"></span>Taxiway</li>
+  }
+  @if (data()?.holdingPositions?.length) {
+    <li><span class="key key--hold"></span>Holding position</li>
+  }
+</ul>

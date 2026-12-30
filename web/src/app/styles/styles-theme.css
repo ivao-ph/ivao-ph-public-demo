@@ -71,6 +71,21 @@
   --c-map-tile-filter: none;
   --c-map-spot-real: #0038a8;
   --c-map-spot-simulator: #d9480f;
+  /* The map editor of Data Management > Airport Parking */
+  --c-map-spot-moved: #7c3aed;
+  --c-map-spot-selected: #0a7d43;
+
+  /* The drawn airport map of the Airports page (shared/airport-map): its own shapes over faded street map tiles */
+  --c-airport-ground: #e9eef5;
+  --c-airport-apron: #c9d3e0;
+  --c-airport-taxiway: #9fb0c6;
+  --c-airport-taxiway-label: #fcd116;
+  --c-airport-taxiway-ink: #27272a;
+  --c-airport-runway: #3b4a60;
+  --c-airport-terminal: #7fa3d6;
+  --c-airport-flying: #ce1126;
+  --c-airport-parked: #0a7d43;
+  --airport-tile-opacity: 0.45;
 
   /* Sign-in pages: the sky backdrop (a day sky, a night sky in the dark theme) and the boarding pass card on it */
   --c-sky-1: #0a3a96;
@@ -224,6 +239,16 @@ html[data-theme='dark'] {
   --c-warning: #fbbf24;
 
   --c-map-tile-filter: brightness(0.75) saturate(0.8);
+  --c-airport-ground: #101828;
+  --c-airport-apron: #2b3850;
+  --c-airport-taxiway: #4d6080;
+  --c-airport-runway: #0a0f1a;
+  --c-airport-terminal: #2f5f9e;
+  --c-airport-flying: #ff8a94;
+  --c-airport-parked: #4ade80;
+  --c-map-spot-moved: #a78bfa;
+  --c-map-spot-selected: #4ade80;
+  --airport-tile-opacity: 0.22;
 
   /* Existing shared tokens */
   --validation-error-color: #ff6b81;

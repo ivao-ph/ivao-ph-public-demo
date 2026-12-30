@@ -314,8 +314,8 @@
   cursor: pointer;
 }
 
-/* Phone and small tablet: the menu collapses behind a button and opens as a panel under the bar. */
-@media (max-width: 900px) {
+/* Phone, tablet and narrow window: the menu collapses behind a button and opens as a panel under the bar. */
+@media (max-width: 1010px) {
   .site-header__inner {
     padding-inline: 1rem;
     flex-wrap: wrap;
@@ -388,7 +388,7 @@
 
 /* Narrower than 1366px the menu needs smaller entries to stay in one row; event approvers have a notification button as
    well, so their entries are tighter still. */
-@media (min-width: 901px) and (max-width: 1499px) {
+@media (min-width: 1011px) and (max-width: 1499px) {
   .site-header__inner {
     padding-inline: 1rem;
     gap: 0.5rem;
@@ -413,7 +413,7 @@
 }
 
 /* The narrowest widths of the one-row menu. */
-@media (min-width: 901px) and (max-width: 1239px) {
+@media (min-width: 1011px) and (max-width: 1239px) {
   .site-header .site-header__inner {
     padding-inline: 0.75rem;
     gap: 0.35rem;

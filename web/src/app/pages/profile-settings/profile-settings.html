@@ -13,7 +13,7 @@
       <app-profile-photo [initials]="initials" />
       <div class="profile-hero__details">
         <h2 class="profile-hero__name">{{ fullName }}</h2>
-        <p class="profile-hero__email">{{ loginEmail }}</p>
+        <p class="profile-hero__login">{{ loginVid }}</p>
         <span class="profile-role-badge">{{ roleLabel }}</span>
       </div>
     </div>
@@ -49,8 +49,8 @@
           </label>
 
           <label class="universal-input-field">
-            <span>Login Email</span>
-            <input type="text" [value]="loginEmail" disabled />
+            <span>Login VID</span>
+            <input type="text" [value]="loginVid" disabled />
           </label>
         </div>
 
@@ -192,7 +192,7 @@
         <span *ngIf="themeError" class="inline-field-error">{{ themeError }}</span>
       </section>
 
-      <section class="profile-card">
+      <section class="profile-card" *ngIf="isAdministratorAccount">
         <h3 class="profile-card__title">Login Password</h3>
 
         <div *ngIf="!isEditing" class="profile-password-summary">

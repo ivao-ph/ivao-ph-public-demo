@@ -1,0 +1,54 @@
+:host {
+  display: block;
+}
+
+/* The bar and the map fill the window below the site header; the footer follows when scrolling. */
+.live-traffic {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--live-traffic-top, 0px));
+  min-height: 24rem;
+}
+
+.live-traffic__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 1.25rem;
+  background: var(--c-tint-2);
+}
+
+.live-traffic__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.75rem;
+  color: var(--c-slate-600);
+}
+
+.live-traffic__bar h1 {
+  margin: 0;
+  white-space: nowrap;
+  color: var(--c-slate-900);
+  font-size: 1.25rem;
+}
+
+.live-traffic__bar .live-traffic__open {
+  flex: none;
+  width: auto;
+  text-decoration: none;
+}
+
+.live-traffic__loading {
+  margin: auto;
+  color: var(--c-slate-600);
+}
+
+.live-traffic iframe {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+}

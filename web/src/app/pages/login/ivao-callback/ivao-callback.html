@@ -1,0 +1,22 @@
+<app-sky-backdrop>
+  <app-boarding-pass heading="Log In" [subtitle]="subtitle()" [oneLineSubtitle]="true">
+    @if (failure(); as failure) {
+      <div class="login-form login-panel">
+        <div class="login-note" [class.login-note--error]="!failure.isNotice" role="alert">
+          <strong>{{ failure.title }}</strong>
+          <p>{{ failure.message }}</p>
+        </div>
+        <div class="login-actions">
+          <button type="button" class="login-submit-button" (click)="goBack()">
+            {{ isSignedIn ? 'Back' : 'Back to Log In' }}
+          </button>
+        </div>
+      </div>
+    } @else {
+      <div class="login-form login-panel login-panel--busy" role="status">
+        <div class="route-loading-spinner"></div>
+        <p class="login-hint">Checking your IVAO account. This takes a moment.</p>
+      </div>
+    }
+  </app-boarding-pass>
+</app-sky-backdrop>

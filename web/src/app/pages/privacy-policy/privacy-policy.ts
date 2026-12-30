@@ -27,8 +27,14 @@ import { PlaceholderBannerComponent } from '../../placeholders/banner/placeholde
             listed on the Members page.
           </li>
           <li>
-            <strong>Staff accounts:</strong> the login email, name and password (stored encrypted) of the people who
-            manage this website.
+            <strong>Staff accounts:</strong> the email address, name and VID of the people who manage this website, and
+            the password (stored encrypted) of its administrator account.
+          </li>
+          <li>
+            <strong>Logging in with IVAO:</strong> you log in on IVAO's own page, so this website never sees your IVAO
+            password. IVAO tells us your VID, which we compare with our user accounts. The access that IVAO grants us is
+            kept on our server, stored encrypted, is used for the ATC Session Lookup and to show you the names of online
+            pilots and controllers, and ends when you log out or your session ends.
           </li>
           <li>
             <strong>Profile photos:</strong> the pictures a signed-in user uploads in Profile Settings. The head to
@@ -43,6 +49,12 @@ import { PlaceholderBannerComponent } from '../../placeholders/banner/placeholde
             <strong>ATC Session Lookup:</strong> signed-in users can look up a VID's name, IVAO join date, Members list
             date and last ATC session, taken from IVAO and the Members list, and save the results as a file. The results
             are not stored by this website.
+          </li>
+          <li>
+            <strong>ATC bookings:</strong> staff with access see the ATC bookings of the Philippines from the IVAO
+            schedule (position, times, and the name, VID, rating and division of the controller) and can post the coming
+            ones, with the name and VID, to an IVAO Philippines Discord channel. The bookings are not stored by this
+            website.
           </li>
           <li>
             <strong>Your browser:</strong> your sign-in session, your Light / Dark / System theme choice, your Plain
@@ -60,11 +72,16 @@ import { PlaceholderBannerComponent } from '../../placeholders/banner/placeholde
         <h2>Sharing</h2>
         <p>We do not sell personal information. The Members page is public, so anyone can see what it lists.</p>
         <p>
-          The Airport Parking map on the Pilot's Lounge and ATC Lounge pages loads its images from OpenStreetMap, so
-          OpenStreetMap receives your IP address and browser details when the map is shown (see the
+          The Airport Parking map on the Pilot's Lounge and ATC Lounge pages and the airport map on the Airports page
+          load their images from OpenStreetMap, so OpenStreetMap receives your IP address and browser details when a map
+          is shown (see the
           <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener noreferrer"
             >OpenStreetMap Foundation Privacy Policy</a
           >).
+        </p>
+        <p>
+          The Live Traffic page shows IVAO Webeye, which is loaded from IVAO, so IVAO receives your IP address and
+          browser details as if you had opened Webeye yourself.
         </p>
 
         <h2>Your choices</h2>

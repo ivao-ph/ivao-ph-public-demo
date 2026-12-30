@@ -1,11 +1,17 @@
-<section class="home-section" id="airport-parking" aria-labelledby="airport-parking-title">
-  <div class="home-section__header">
-    <h2 id="airport-parking-title">Airport Parking</h2>
-  </div>
-  <p>
-    Aircraft parking stands, hangars and terminal gates of the Philippine airports, and the airlines that use them. For
-    flight simulation only, not for real-world navigation.
-  </p>
+<section
+  class="home-section"
+  id="airport-parking"
+  [attr.aria-labelledby]="onAirportPage() ? null : 'airport-parking-title'"
+>
+  @if (!onAirportPage()) {
+    <div class="home-section__header">
+      <h2 id="airport-parking-title">Airport Parking</h2>
+    </div>
+    <p>
+      Aircraft parking stands, hangars and terminal gates of the Philippine airports, and the airlines that use them.
+      For flight simulation only, not for real-world navigation.
+    </p>
+  }
 
   <app-popup-message type="error" [message]="errorMessage()" />
 
@@ -14,50 +20,54 @@
   } @else if (!errorMessage() && airports().length === 0) {
     <p class="universal-helper-text-gray">{{ messages.noRecords('Parking Spots') }}</p>
   } @else if (airports().length > 0) {
-    <!-- The same search as Charts and Weather (styles-info-sections.css). -->
-    <form class="universal-form weather-form" novalidate (submit)="$event.preventDefault(); searchAirport()">
-      <label class="uf-field weather-form__field">
-        <span>Type in the airport ICAO code</span>
-        <input
-          id="parking-icao"
-          type="text"
-          list="parking-airports"
-          maxlength="4"
-          placeholder=" "
-          autocomplete="off"
-          autocapitalize="characters"
-          autocorrect="off"
-          spellcheck="false"
-          data-lpignore="true"
-          data-1p-ignore="true"
-          [value]="typedIcao()"
-          (input)="onIcaoInput($any($event.target))"
-        />
-        <datalist id="parking-airports">
-          @for (airport of airports(); track airport.icao) {
-            <option [value]="airport.icao">{{ airport.name }}</option>
-          }
-        </datalist>
-      </label>
-      <button type="submit" class="universal-submit-btn weather-form__button">Show parking</button>
-    </form>
+    @if (!onAirportPage()) {
+      <!-- The same search as Charts and Weather (styles-info-sections.css). -->
+      <form class="universal-form weather-form" novalidate (submit)="$event.preventDefault(); searchAirport()">
+        <label class="uf-field weather-form__field">
+          <span>Type in the airport ICAO code</span>
+          <input
+            id="parking-icao"
+            type="text"
+            list="parking-airports"
+            maxlength="4"
+            placeholder=" "
+            autocomplete="off"
+            autocapitalize="characters"
+            autocorrect="off"
+            spellcheck="false"
+            data-lpignore="true"
+            data-1p-ignore="true"
+            [value]="typedIcao()"
+            (input)="onIcaoInput($any($event.target))"
+          />
+          <datalist id="parking-airports">
+            @for (airport of airports(); track airport.icao) {
+              <option [value]="airport.icao">{{ airport.name }}</option>
+            }
+          </datalist>
+        </label>
+        <button type="submit" class="universal-submit-btn weather-form__button">Show parking</button>
+      </form>
 
-    <div class="weather-status" aria-live="polite">
-      @if (icaoError()) {
-        <p class="status-box error">{{ icaoError() }}</p>
-      } @else if (shownIcao() && airportSpots().length === 0) {
-        <p class="status-box">No parking spots are listed for {{ shownIcao() }}.</p>
-      }
-    </div>
+      <div class="weather-status" aria-live="polite">
+        @if (icaoError()) {
+          <p class="status-box error">{{ icaoError() }}</p>
+        } @else if (shownIcao() && airportSpots().length === 0) {
+          <p class="status-box">No parking spots are listed for {{ shownIcao() }}.</p>
+        }
+      </div>
+    }
 
     @if (airportSpots().length > 0) {
       <div class="parking-page">
-        <h3 class="parking-heading">
-          Parking <span class="weather-report__icao">{{ shownIcao() }}</span>
-          @if (airportName()) {
-            - {{ airportName() }}
-          }
-        </h3>
+        @if (!onAirportPage()) {
+          <h3 class="parking-heading">
+            Parking <span class="weather-report__icao">{{ shownIcao() }}</span>
+            @if (airportName()) {
+              - {{ airportName() }}
+            }
+          </h3>
+        }
 
         @if (airportNote()) {
           <p class="parking-airport-note" role="note">{{ airportNote() }}</p>
@@ -103,15 +113,17 @@
           </div>
         }
 
-        <ul class="parking-legend" aria-label="Map legend">
-          <li><span class="parking-dot"></span> Real-world data</li>
-          @if (simulatorCount() > 0) {
-            <li><span class="parking-dot parking-dot--simulator"></span> Simulator data (X-Plane)</li>
-          }
-          <li><span class="parking-dot parking-dot--gate"></span> Ring: terminal gate (door)</li>
-        </ul>
+        @if (!onAirportPage()) {
+          <ul class="parking-legend" aria-label="Map legend">
+            <li><span class="parking-dot"></span> Real-world data</li>
+            @if (simulatorCount() > 0) {
+              <li><span class="parking-dot parking-dot--simulator"></span> Simulator data (X-Plane)</li>
+            }
+            <li><span class="parking-dot parking-dot--gate"></span> Ring: terminal gate (door)</li>
+          </ul>
 
-        <app-parking-map [spots]="airlineSpots()" [focused]="focused()" />
+          <app-parking-map [spots]="airlineSpots()" [focused]="focused()" />
+        }
 
         <div class="universal-input-field">
           <label for="parking-search">Search this airport</label>

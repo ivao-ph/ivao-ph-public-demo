@@ -25,6 +25,13 @@ export const DATA_MANAGE_PAGE_TITLES: Readonly<Record<string, PageTitleEntry>> =
       "Manage the airport terminals and their airlines, shown in Airport Parking on the Pilot's Lounge and ATC Lounge pages, and choose which are shown.",
     tabTitle: 'IVAO Philippines - Manage Airport Terminals',
   },
+  ATC_BOOKINGS: {
+    title: 'ATC Bookings',
+    subtitle: '',
+    description:
+      'See the ATC bookings of the Philippines on the IVAO schedule (coming and past 30 days), and post the coming ones to Discord.',
+    tabTitle: 'IVAO Philippines - ATC Bookings',
+  },
   CHARTS: {
     title: 'Charts',
     subtitle: '',

@@ -41,6 +41,17 @@
     </p>
 
     <div aria-live="polite">
+      <div class="lookup-login" *ngIf="lookup.ivaoLoginRequired()">
+        <p>Log in with IVAO to use this lookup. It asks IVAO in your name.</p>
+        <button
+          type="button"
+          class="universal-button universal-button--primary"
+          [disabled]="lookup.loading()"
+          (click)="lookup.logInWithIvao()"
+        >
+          Log in with IVAO
+        </button>
+      </div>
       <p class="status-box error" *ngIf="lookup.inputError()">{{ lookup.inputError() }}</p>
       <p class="status-box" *ngIf="lookup.skipped().length">Skipped, not a VID: {{ lookup.skipped().join(', ') }}</p>
     </div>

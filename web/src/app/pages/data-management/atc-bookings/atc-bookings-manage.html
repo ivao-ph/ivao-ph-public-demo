@@ -1,0 +1,417 @@
+<section class="page-shell data-manage-page data-manage-page--full">
+  <div class="form-shell">
+    <app-placeholder-banner-data-management> </app-placeholder-banner-data-management>
+
+    <div class="dashboard-header manage-toolbar">
+      <p>{{ page?.entry?.description }}</p>
+
+      <div class="manage-toolbar-actions">
+        <button
+          type="button"
+          class="universal-button universal-button--edit"
+          [disabled]="isAutoLoading()"
+          (click)="openAuto()"
+        >
+          Automatic Sending
+          @if (autoSaved()?.is_active) {
+            <span class="bookings-on">On</span>
+          }
+        </button>
+        <button type="button" class="universal-button universal-button--primary" (click)="openSend()">
+          Send to Discord
+        </button>
+      </div>
+    </div>
+
+    <app-popup-message type="error" [message]="error()" (closed)="error.set('')" />
+    <app-popup-message type="success" [message]="success()" (closed)="success.set('')" />
+
+    <div class="bookings-bar">
+      <div class="bookings-tabs" role="tablist" aria-label="ATC bookings" (keydown)="onTabKey($event)">
+        @for (tab of tabs; track tab.id) {
+          <button
+            type="button"
+            role="tab"
+            aria-controls="bookings-panel"
+            [id]="'tab-' + tab.id"
+            [attr.aria-selected]="range() === tab.id"
+            [tabindex]="range() === tab.id ? 0 : -1"
+            (click)="openTab(tab.id)"
+          >
+            {{ tab.label }}
+            <span class="bookings-count" [class.bookings-count--none]="countOf(tab.id) === null">{{
+              countOf(tab.id) ?? 0
+            }}</span>
+          </button>
+        }
+      </div>
+
+      <div class="bookings-tools">
+        <input
+          type="search"
+          class="bookings-search"
+          placeholder="Search position, name or VID"
+          aria-label="Search the bookings"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+        <div class="bookings-clock" role="group" aria-label="Clock of the Philippine times">
+          <button type="button" [attr.aria-pressed]="!is12h()" (click)="setClock(false)">24h</button>
+          <button type="button" [attr.aria-pressed]="is12h()" (click)="setClock(true)">12h</button>
+        </div>
+        <span class="bookings-updated">{{ updatedAt() }}</span>
+        <button
+          type="button"
+          class="universal-button universal-button--edit bookings-refresh"
+          [disabled]="isLoading()"
+          (click)="refresh()"
+        >
+          {{ isLoading() ? 'Loading...' : 'Refresh' }}
+        </button>
+      </div>
+    </div>
+
+    <div id="bookings-panel" role="tabpanel" [attr.aria-labelledby]="'tab-' + range()">
+      @if (loadError() || failedDays()) {
+        <div class="status-box error bookings-problem" role="alert">{{ loadError() || failedDays() }}</div>
+      }
+
+      @if (list()) {
+        <div class="table-wrap table-wrap--admin bookings-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Position</th>
+                <th>Frequency Name</th>
+                <th>Frequency</th>
+                <th>Controller</th>
+                <th>VID</th>
+                <th>Rating</th>
+                <th>Date (PH)</th>
+                <th>Time (Zulu)</th>
+                <th>Time (PH)</th>
+                <th>Duration</th>
+                <th>Type</th>
+                <th>Voice</th>
+                <th>Division</th>
+                <th>Booked At (PH)</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              @for (row of rows(); track row.id) {
+                <tr>
+                  <td>
+                    <span class="bookings-tag" [class]="'bookings-tag--' + row.status.toLowerCase()">{{
+                      row.status
+                    }}</span>
+                  </td>
+                  <td>
+                    <b>{{ row.position }}</b>
+                  </td>
+                  <td>{{ row.frequencyName }}</td>
+                  <td>{{ row.frequency }}</td>
+                  <td>{{ row.controller }}</td>
+                  <td>{{ row.vid }}</td>
+                  <td>{{ row.rating }}</td>
+                  <td>{{ row.date }}</td>
+                  <td>{{ row.zulu }}</td>
+                  <td>{{ row.pht }}</td>
+                  <td>{{ row.duration }}</td>
+                  <td>
+                    @if (row.type) {
+                      <span class="bookings-tag bookings-tag--type">{{ row.type }}</span>
+                    } @else {
+                      -
+                    }
+                  </td>
+                  <td>{{ row.voice }}</td>
+                  <td>{{ row.division }}</td>
+                  <td>{{ row.bookedAt }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="15">{{ emptyText() }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (isLoading()) {
+        <div
+          class="route-loading-overlay route-loading-overlay--inline"
+          role="status"
+          aria-live="polite"
+          aria-label="Loading ATC bookings"
+        >
+          <div class="route-loading-spinner"></div>
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+@if (sendOpen()) {
+  <div class="manage-modal-backdrop">
+    <div class="manage-modal-card" role="dialog" aria-modal="true" aria-label="Send to Discord">
+      <button
+        type="button"
+        class="universal-modal-close"
+        aria-label="Close"
+        [disabled]="isSending()"
+        (click)="sendOpen.set(false)"
+      >
+        &times;
+      </button>
+
+      <h3>Send to Discord</h3>
+
+      <div class="manage-form universal-form">
+        <div class="manage-modal-field">
+          <span class="manage-field-title" id="send-days">Bookings of</span>
+          <div class="manage-source-row" role="radiogroup" aria-labelledby="send-days">
+            @for (choice of daysChoices; track choice.days) {
+              <label class="manage-active">
+                <input
+                  type="radio"
+                  name="send_days"
+                  [disabled]="isSending()"
+                  [checked]="sendDays() === choice.days"
+                  (change)="chooseSendDays(choice.days)"
+                />
+                <span>{{ choice.label }}</span>
+              </label>
+            }
+          </div>
+        </div>
+
+        <div class="manage-modal-field">
+          <span class="manage-field-title">Preview</span>
+          <div
+            class="bookings-preview"
+            role="region"
+            aria-label="Preview of the Discord post"
+            tabindex="0"
+            [attr.aria-busy]="isPreviewLoading()"
+          >
+            @if (preview()?.message; as message) {
+              <div class="bookings-preview__title">🎧 {{ message.title }}</div>
+              <p>
+                <b>{{ message.period }}</b>
+              </p>
+              @for (day of message.days; track day.label) {
+                <p class="bookings-preview__day">
+                  📅 <b>{{ day.label }}</b>
+                </p>
+                @for (entry of day.entries; track $index) {
+                  <p>
+                    <code>{{ entry.position }}</code> {{ entry.station }}
+                    @if (entry.type) {
+                      · <b>{{ entry.type }}</b>
+                    }
+                    <br />🕒 {{ entry.times.replace('|', '•') }}<br />👤 {{ entry.controller }}
+                  </p>
+                }
+              } @empty {
+                <p>No ATC bookings yet.</p>
+              }
+              <div class="bookings-preview__foot">IVAO Philippines • Times in Zulu (UTC) and Philippine Time (PHT)</div>
+            } @else if (isPreviewLoading()) {
+              <p>Loading the preview...</p>
+            }
+          </div>
+        </div>
+
+        <p class="bookings-note" aria-live="polite">{{ sendNote() }}</p>
+
+        <div class="manage-modal-actions">
+          <button
+            type="button"
+            class="universal-button universal-button--cancel"
+            [disabled]="isSending()"
+            (click)="sendOpen.set(false)"
+          >
+            Close
+          </button>
+          <div class="manage-modal-actions-right">
+            @if (preview()?.test_allowed) {
+              <button
+                type="button"
+                class="universal-button universal-button--warning"
+                [disabled]="!canSendTest()"
+                (click)="sendNow(true)"
+              >
+                Send Test
+              </button>
+            }
+            <button
+              type="button"
+              class="universal-button universal-button--save bookings-send"
+              [disabled]="!canSend()"
+              (click)="sendNow()"
+            >
+              {{ sendLabel() }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+@if (autoOpen()) {
+  <div class="manage-modal-backdrop">
+    <div class="manage-modal-card" role="dialog" aria-modal="true" aria-label="Automatic Sending">
+      <button
+        type="button"
+        class="universal-modal-close"
+        aria-label="Close"
+        [disabled]="isAutoSaving()"
+        (click)="autoOpen.set(false)"
+      >
+        &times;
+      </button>
+
+      <h3>Automatic Sending</h3>
+
+      <div class="manage-form universal-form">
+        <label class="manage-active">
+          <input
+            type="checkbox"
+            class="switch-input"
+            role="switch"
+            [checked]="autoDraft().is_active"
+            (change)="changeAuto({ is_active: $any($event.target).checked })"
+          />
+          <span>Post the bookings to Discord every day</span>
+        </label>
+
+        <fieldset class="manage-form bookings-auto" [disabled]="!autoDraft().is_active">
+          <div class="manage-modal-field">
+            <span class="manage-field-title" id="auto-times">At (Philippine time)</span>
+            <div class="bookings-presets" role="group" aria-labelledby="auto-times">
+              @for (time of timePresets; track time) {
+                <label class="manage-active">
+                  <input
+                    type="checkbox"
+                    [checked]="autoDraft().send_times.includes(time)"
+                    [disabled]="isTimesFull() && !autoDraft().send_times.includes(time)"
+                    (change)="setTime(time, $any($event.target).checked)"
+                  />
+                  <span
+                    >{{ timeText(time) }} <small>({{ zuluOf(time) }})</small></span
+                  >
+                </label>
+              }
+            </div>
+          </div>
+
+          <div class="manage-modal-field">
+            <div class="manage-add-row">
+              <label class="uf-field" for="auto_custom_time">
+                <span>Custom time</span>
+                <input
+                  id="auto_custom_time"
+                  type="time"
+                  [value]="customTime()"
+                  (input)="customTime.set($any($event.target).value)"
+                  (keydown.enter)="addCustomTime($event)"
+                />
+              </label>
+              <button
+                type="button"
+                class="universal-button universal-button--edit"
+                [disabled]="!customTime() || isTimesFull()"
+                (click)="addCustomTime()"
+              >
+                Add Time
+              </button>
+            </div>
+
+            @if (customTimes().length > 0) {
+              <ul class="manage-chips" aria-label="Custom times">
+                @for (time of customTimes(); track time) {
+                  <li class="manage-chip">
+                    {{ timeText(time) }} ({{ zuluOf(time) }})
+                    <button
+                      type="button"
+                      class="manage-chip__remove"
+                      [attr.aria-label]="'Remove ' + timeText(time)"
+                      (click)="setTime(time, false)"
+                    >
+                      &times;
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+            <small class="universal-helper-text-gray">Up to {{ maxTimes() }} times a day.</small>
+          </div>
+
+          <div class="manage-modal-field">
+            <span class="manage-field-title" id="auto-days">Bookings of</span>
+            <div class="manage-source-row" role="radiogroup" aria-labelledby="auto-days">
+              @for (choice of daysChoices; track choice.days) {
+                <label class="manage-active">
+                  <input
+                    type="radio"
+                    name="auto_days"
+                    [checked]="autoDraft().days === choice.days"
+                    (change)="changeAuto({ days: choice.days })"
+                  />
+                  <span>{{ choice.label }}</span>
+                </label>
+              }
+            </div>
+          </div>
+
+          <label class="manage-active">
+            <input
+              type="checkbox"
+              class="switch-input"
+              role="switch"
+              [checked]="autoDraft().send_when_empty"
+              (change)="changeAuto({ send_when_empty: $any($event.target).checked })"
+            />
+            <span>Post even when there are no bookings</span>
+          </label>
+
+          <div class="manage-modal-field">
+            <span class="manage-field-title">Next posts</span>
+            <ul class="bookings-next" aria-live="polite">
+              @for (post of nextPosts(); track post) {
+                <li>{{ post }}</li>
+              } @empty {
+                <li>{{ isTimeMissing() ? 'None. Choose at least one time.' : 'None. Automatic sending is off.' }}</li>
+              }
+            </ul>
+          </div>
+        </fieldset>
+
+        <div class="bookings-last"><b>Last post:</b> {{ lastPost() }}</div>
+
+        <div class="manage-modal-actions">
+          <button
+            type="button"
+            class="universal-button universal-button--cancel"
+            [disabled]="isAutoSaving()"
+            (click)="autoOpen.set(false)"
+          >
+            Close
+          </button>
+          <div class="manage-modal-actions-right">
+            <button
+              type="button"
+              class="universal-button universal-button--save"
+              [disabled]="isAutoSaving() || isTimeMissing()"
+              (click)="saveAuto()"
+            >
+              {{ isAutoSaving() ? 'Saving...' : 'Save Settings' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+}

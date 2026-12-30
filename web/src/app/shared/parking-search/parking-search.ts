@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 
 import { ParkingSearchService } from '../../services/parking-search.service';
 import {
@@ -39,6 +39,13 @@ const AIRPORT_NOTES: Readonly<Record<string, string>> = {
 export class ParkingSearchComponent implements OnInit {
   private readonly parking = inject(ParkingSearchService);
 
+  /**
+   * Set by the Airports page, which chooses the airport, loads the spots and has a map of its own: the heading, search
+   * field and map are left out, and a chosen spot is passed on.
+   */
+  readonly onAirportPage = input(false);
+  readonly spotChosen = output<AirportParkingSpot>();
+
   readonly messages = DATA_MANAGE_MESSAGES;
   readonly standTypeLabel = standTypeLabel;
   readonly sourceLabel = parkingSourceLabel;
@@ -73,7 +80,9 @@ export class ParkingSearchComponent implements OnInit {
   readonly simulatorCount = computed(() => this.airlineSpots().filter((spot) => isSimulatorSource(spot.source)).length);
 
   ngOnInit(): void {
-    this.parking.load();
+    if (!this.onAirportPage()) {
+      this.parking.load();
+    }
   }
 
   onIcaoInput(input: HTMLInputElement): void {
@@ -96,6 +105,7 @@ export class ParkingSearchComponent implements OnInit {
 
   showOnMap(spot: AirportParkingSpot): void {
     this.focused.set({ id: spot.id });
+    this.spotChosen.emit(spot);
   }
 
   /** New results start on the first page, with no spot chosen on the map. */

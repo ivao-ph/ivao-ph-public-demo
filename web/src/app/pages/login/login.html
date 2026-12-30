@@ -7,44 +7,37 @@
 </div>
 
 <app-sky-backdrop *ngIf="!isCheckingSession">
-  <app-boarding-pass heading="Log In" subtitle="Sign in to your account." [oneLineSubtitle]="true" [newTitle]="true">
-    <form class="login-form" [formGroup]="form" (ngSubmit)="submit()">
-      <label
-        class="universal-input-field"
-        [class.uf-invalid]="form.controls.login_email.touched && form.controls.login_email.hasError('required')"
-      >
-        <span>Email Address</span>
-        <div class="login-field login-field--mail">
-          <input type="text" formControlName="login_email" placeholder="Enter login email" />
+  <app-boarding-pass
+    heading="Log In"
+    subtitle="Sign in with your IVAO account."
+    [oneLineSubtitle]="true"
+    [newTitle]="true"
+  >
+    <form class="login-form login-panel" [formGroup]="form" (ngSubmit)="submit()">
+      <label class="universal-input-field" [class.uf-invalid]="vidError">
+        <span>IVAO VID</span>
+        <div class="login-field login-field--id">
+          <input
+            type="text"
+            formControlName="login_vid"
+            placeholder="Enter your IVAO VID"
+            autocomplete="username"
+            autocapitalize="off"
+            spellcheck="false"
+          />
         </div>
-        <small
-          class="feedback error"
-          *ngIf="form.controls.login_email.touched && form.controls.login_email.hasError('required')"
-        >
-          Email Address is required.
-        </small>
-        <small
-          class="feedback error"
-          *ngIf="
-            form.controls.login_email.touched &&
-            !form.controls.login_email.hasError('required') &&
-            form.controls.login_email.hasError('email')
-          "
-        >
-          Enter a valid email address.
-        </small>
+        <small class="feedback error" role="alert" *ngIf="vidError">{{ vidError }}</small>
       </label>
 
-      <label
-        class="universal-password-field"
-        [class.uf-invalid]="form.controls.login_password.touched && form.controls.login_password.hasError('required')"
-      >
+      <label class="universal-password-field" [class.uf-invalid]="passwordError" *ngIf="isPasswordShown">
         <span>Password</span>
         <div class="password-peek-field login-field login-field--lock">
           <input
+            #passwordInput
             [type]="isPasswordPeekActive ? 'text' : 'password'"
             formControlName="login_password"
             placeholder="Enter login password"
+            autocomplete="current-password"
           />
           <button
             type="button"
@@ -72,23 +65,16 @@
             </svg>
           </button>
         </div>
-        <small
-          class="feedback error"
-          *ngIf="form.controls.login_password.touched && form.controls.login_password.hasError('required')"
-        >
-          Password is required.
-        </small>
+        <small class="feedback error" role="alert" *ngIf="passwordError">{{ passwordError }}</small>
       </label>
 
       <div class="login-actions">
         <button type="submit" class="login-submit-button" [disabled]="isLoading">
-          {{ isLoading ? 'Logging in...' : 'Log In' }}
+          {{ isPasswordShown ? 'Log In' : 'Continue' }}
         </button>
 
-        <p class="login-link" *ngIf="forgotPasswordEnabled">
-          <a routerLink="/forgot-password" [queryParams]="{ email: form.controls.login_email.value }"
-            >Forgot password?</a
-          >
+        <p class="login-hint" *ngIf="!isPasswordShown">
+          You log in on IVAO's own page. This website never sees your IVAO password.
         </p>
       </div>
 

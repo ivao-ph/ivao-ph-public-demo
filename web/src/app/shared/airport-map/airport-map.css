@@ -1,0 +1,235 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+/* isolation keeps Leaflet's high z-index layers under the header menus and popups. */
+.airport-map {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+}
+
+/* The page sets the height (--airport-map-height). */
+.airport-map__view {
+  height: var(--airport-map-height, 30rem);
+  background: var(--c-airport-ground);
+}
+
+.airport-map:fullscreen {
+  border: 0;
+  border-radius: 0;
+}
+
+.airport-map:fullscreen .airport-map__view {
+  height: 100vh;
+}
+
+.airport-map__tools {
+  position: absolute;
+  z-index: 1000;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.airport-map__tools button {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--c-line);
+  border-radius: 3px;
+  background: var(--c-surface);
+  color: var(--c-slate-700);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.airport-map__tools button[aria-pressed='true'] {
+  border-color: var(--c-brand);
+  background: var(--c-brand);
+  color: #ffffff;
+}
+
+.airport-map__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--c-slate-600);
+  font-size: 0.88rem;
+}
+
+.key {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  vertical-align: -1px;
+}
+
+.key--parked {
+  background: var(--c-airport-parked);
+}
+
+.key--flying,
+.key--hold {
+  background: var(--c-airport-flying);
+}
+
+.key--hold {
+  width: 0.4rem;
+  height: 0.4rem;
+  vertical-align: 1px;
+}
+
+.key--spot {
+  border: 2px solid var(--c-brand-ink);
+}
+
+.key--simulator {
+  border-color: var(--c-map-spot-simulator);
+}
+
+.key--taxiway {
+  border-radius: 2px;
+  background: var(--c-airport-taxiway-label);
+}
+
+/* Leaflet builds these elements itself. */
+:host ::ng-deep .leaflet-tile-pane {
+  opacity: var(--airport-tile-opacity);
+  filter: grayscale(0.6);
+}
+
+:host ::ng-deep .airport-apron {
+  fill: var(--c-airport-apron);
+  fill-opacity: 1;
+}
+
+:host ::ng-deep .airport-taxiway {
+  stroke: var(--c-airport-taxiway);
+}
+
+:host ::ng-deep .airport-runway {
+  stroke: var(--c-airport-runway);
+  stroke-linecap: butt;
+}
+
+:host ::ng-deep .airport-centre-line {
+  stroke: #ffffff;
+}
+
+:host ::ng-deep .airport-terminal {
+  fill: var(--c-airport-terminal);
+  fill-opacity: 1;
+  stroke: var(--c-brand-ink);
+}
+
+:host ::ng-deep .airport-hold {
+  fill: var(--c-airport-flying);
+}
+
+:host ::ng-deep .airport-spot {
+  fill: var(--c-surface);
+  stroke: var(--c-brand-ink);
+}
+
+:host ::ng-deep .airport-spot--simulator {
+  stroke: var(--c-map-spot-simulator);
+}
+
+:host ::ng-deep .airport-label span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 4px 6px;
+  border-radius: 3px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+:host ::ng-deep .airport-label--runway span {
+  background: var(--c-ph-red);
+}
+
+:host ::ng-deep .airport-label--terminal span {
+  background: var(--c-brand);
+}
+
+:host ::ng-deep .airport-label--taxiway span {
+  padding: 2px 4px;
+  background: var(--c-airport-taxiway-label);
+  color: var(--c-airport-taxiway-ink);
+  font-size: 10.5px;
+}
+
+:host ::ng-deep .airport-label--spot span {
+  transform: translate(-50%, 7px);
+  padding: 0;
+  color: var(--c-slate-900);
+  font-size: 10px;
+  text-shadow:
+    0 0 3px var(--c-surface),
+    0 0 3px var(--c-surface);
+}
+
+:host ::ng-deep .airport-far .airport-label--taxiway,
+:host ::ng-deep .airport-middle .airport-label--small,
+:host ::ng-deep .airport-middle .airport-hold,
+:host ::ng-deep .airport-no-spot-names .airport-label--spot {
+  display: none;
+}
+
+:host ::ng-deep .airport-aircraft svg {
+  display: block;
+  fill: var(--c-airport-flying);
+  stroke: var(--c-surface);
+  stroke-width: 1.2;
+}
+
+:host ::ng-deep .airport-aircraft--parked svg {
+  fill: var(--c-airport-parked);
+}
+
+:host ::ng-deep .airport-aircraft span {
+  position: absolute;
+  top: 27px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 4px;
+  border: 1px solid var(--c-line);
+  border-radius: 3px;
+  background: var(--c-surface);
+  color: var(--c-slate-900);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+:host ::ng-deep .airport-popup {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 0.8rem;
+  margin: 0.4rem 0 0;
+}
+
+:host ::ng-deep .airport-popup dt {
+  color: var(--c-slate-500);
+  font-weight: 400;
+}
+
+:host ::ng-deep .airport-popup dd {
+  margin: 0;
+  font-weight: 600;
+}

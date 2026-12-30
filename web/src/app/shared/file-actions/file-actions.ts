@@ -1,7 +1,7 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 
 /**
- * The View (eye) and Download buttons of a file on the public Documents and Charts pages (styles: styles-file-list.css).
+ * The View (eye) and Download buttons of a file on the public Documents and Airports pages (styles: styles-file-list.css).
  * An entry that is a link has only the View button (it opens the link): it cannot be downloaded.
  */
 @Component({

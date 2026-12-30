@@ -11,32 +11,23 @@ import {
 } from '@angular/core';
 import * as L from 'leaflet';
 
-import {
-  AirportParkingSpot,
-  airlinesSourceLabel,
-  isSimulatorSource,
-  parkingSourceLabel,
-  standTypeLabel,
-  standUseLabel,
-} from '../airport-parking';
+import { AirportParkingSpot, isSimulatorSource } from '../airport-parking';
+import { TILE_ATTRIBUTION, TILE_URL, textElement } from '../leaflet-map';
+import { parkingPopupContent } from './parking-popup';
 
-const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const TILE_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
 /** The closest the map zooms in by itself (a single spot would otherwise fill the whole view). */
 const FIT_ZOOM = 18;
 const MAX_ZOOM = 19;
-const AIRLINES_IN_A_POPUP = 8;
 
 /**
  * The map of one airport's parking spots on OpenStreetMap tiles: a circle per spot, colored by source (a terminal gate is
- * a ring). Choosing a spot in the list (`focused`) brings the map to it. Styles: parking-map.css.
+ * a ring). Choosing a spot in the list (`focused`) brings the map to it. Styles: parking-map.css, leaflet-map.css.
  */
 @Component({
   selector: 'app-parking-map',
   standalone: true,
   template: `<div #host class="parking-map" role="region" aria-label="Map of the parking spots"></div>`,
-  styleUrl: './parking-map.css',
+  styleUrls: ['../leaflet-map.css', './parking-map.css'],
 })
 export class ParkingMapComponent implements OnDestroy {
   readonly spots = input.required<readonly AirportParkingSpot[]>();
@@ -93,8 +84,8 @@ export class ParkingMapComponent implements OnDestroy {
         className: isSimulatorSource(spot.source) ? 'parking-spot parking-spot--simulator' : 'parking-spot',
       })
         // Leaflet reads a text as HTML, so names and notes are handed over as elements holding plain text.
-        .bindTooltip(this.textElement('span', spot.stand_name ?? ''))
-        .bindPopup(this.popupContent(spot))
+        .bindTooltip(textElement('span', spot.stand_name ?? ''))
+        .bindPopup(parkingPopupContent(spot))
         .addTo(this.layer);
       this.markers.set(spot.id, marker);
     }
@@ -118,36 +109,5 @@ export class ParkingMapComponent implements OnDestroy {
     this.map.setView(marker.getLatLng(), FIT_ZOOM);
     marker.openPopup();
     this.host().nativeElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }
-
-  private popupContent(spot: AirportParkingSpot): HTMLElement {
-    const content = document.createElement('div');
-    const simulated = (isSimulated: boolean) => (isSimulated ? ' (simulator data)' : '');
-    const airlines = spot.shown_airlines.map((airline) => airline.code);
-    const lines = [
-      [spot.terminal_name, standTypeLabel(spot.stand_type)].filter(Boolean).join(', '),
-      spot.shown_use && `Use: ${standUseLabel(spot.shown_use)}${simulated(spot.use_is_simulated)}`,
-      spot.shown_size && `Aircraft size: ${spot.shown_size}${simulated(spot.size_is_simulated)}`,
-      // A long list would cover the map: the table has it in full.
-      airlines.length > 0 &&
-        `Airlines ${airlinesSourceLabel(spot.airlines_source)}: ${airlines.slice(0, AIRLINES_IN_A_POPUP).join(', ')}` +
-          (airlines.length > AIRLINES_IN_A_POPUP ? ` and ${airlines.length - AIRLINES_IN_A_POPUP} more` : ''),
-      `Source: ${parkingSourceLabel(spot.source)}`,
-      spot.note,
-    ];
-
-    content.append(this.textElement('strong', spot.stand_name ?? ''));
-    for (const line of lines) {
-      if (line) {
-        content.append(this.textElement('div', line));
-      }
-    }
-    return content;
-  }
-
-  private textElement(tag: 'div' | 'span' | 'strong', text: string): HTMLElement {
-    const element = document.createElement(tag);
-    element.textContent = text;
-    return element;
   }
 }

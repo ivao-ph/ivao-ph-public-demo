@@ -98,7 +98,7 @@ export class ApprovalNotificationsComponent implements OnInit, OnDestroy {
   readonly errorMessage = signal('');
   readonly successMessage = signal('');
 
-  private signedInEmail = '';
+  private signedInLogin = '';
   private refreshTimer?: ReturnType<typeof setInterval>;
 
   /** The window is shown as soon as it is on the page. */
@@ -117,10 +117,10 @@ export class ApprovalNotificationsComponent implements OnInit, OnDestroy {
 
     // Signing in or out (also from another tab) shows or hides the button.
     effect(() => {
-      const email = this.authService.getCurrentUser()?.login_email ?? '';
+      const login = this.authService.getCurrentUser()?.login_vid ?? '';
       untracked(() => {
-        if (email !== this.signedInEmail) {
-          this.signedInEmail = email;
+        if (login !== this.signedInLogin) {
+          this.signedInLogin = login;
           this.reset();
           this.load();
         }
@@ -229,15 +229,15 @@ export class ApprovalNotificationsComponent implements OnInit, OnDestroy {
   }
 
   private load(): void {
-    const email = this.signedInEmail;
-    if (!email) {
+    const login = this.signedInLogin;
+    if (!login) {
       return;
     }
 
     this.http.get<ApprovalNotifications>(APPROVALS_API, { headers: this.authService.getAdminApiHeaders() }).subscribe({
       next: (response) => {
         // An answer that arrives after another user signed in is not theirs.
-        if (email !== this.signedInEmail) {
+        if (login !== this.signedInLogin) {
           return;
         }
         this.approverType.set(response?.approver_type ?? 'NONE');

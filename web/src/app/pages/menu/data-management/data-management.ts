@@ -25,6 +25,7 @@ export class DataManagementComponent {
     manageMenuCard('/members-manage', 'MEMBERS'),
     manageMenuCard('/airport-parking-manage', 'AIRPORT_PARKING'),
     manageMenuCard('/airport-terminals-manage', 'AIRPORT_TERMINALS'),
+    manageMenuCard('/atc-bookings-manage', 'ATC_BOOKINGS'),
     manageMenuCard('/charts-manage', 'CHARTS'),
     manageMenuCard('/countries-manage', 'COUNTRIES'),
     manageMenuCard('/documents-manage', 'DOCUMENTS'),

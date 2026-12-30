@@ -1,0 +1,271 @@
+.airport-page {
+  /* What stands above the map: the site header, the airport and the tabs. The map fills the rest of the window. */
+  --airport-map-height: clamp(24rem, 100vh - 13.5rem, 46rem);
+
+  width: min(var(--form-shell-width-medium), 100%);
+  padding-top: 1.25rem;
+}
+
+/* One row: the tabs and the airport field, which also shows the name. */
+.airport-head {
+  display: flex;
+  align-items: center;
+  gap: 0 1rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.airport-picker {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-bottom: 0.5rem;
+}
+
+.airport-tabs {
+  display: flex;
+  flex: 0 0 auto;
+  align-self: stretch;
+  margin-bottom: -1px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.airport-tabs button {
+  flex: 0 0 auto;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--c-slate-600);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.airport-tabs button:hover,
+.airport-tabs button[aria-selected='true'] {
+  color: var(--c-brand-ink);
+}
+
+.airport-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--c-ph-gold);
+}
+
+.airport-tabs button:focus-visible {
+  outline: 2px solid var(--c-link);
+  outline-offset: -3px;
+}
+
+.airport-tabs button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* The same width for any count, also for none, so the tabs after it stay in place. */
+.airport-tabs__count {
+  display: inline-block;
+  min-width: 2.2rem;
+  margin-left: 0.2rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--c-badge-bg);
+  color: var(--c-badge-ink);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.airport-tabs__count--none {
+  visibility: hidden;
+}
+
+.airport-notice {
+  margin: 1.5rem 0 0;
+  color: var(--c-slate-500);
+  font-size: 0.82rem;
+}
+
+.map-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.map-panel[hidden] {
+  display: none;
+}
+
+.map-panel__lists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.map-panel__note {
+  margin: 0;
+  color: var(--c-slate-500);
+  font-size: 0.88rem;
+}
+
+.map-panel__note--error {
+  color: var(--c-danger);
+}
+
+.map-panel__login {
+  display: block;
+  margin-top: 0.5rem;
+}
+
+.map-panel__login button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-link);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.live-card {
+  min-width: 0;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--c-line-soft);
+  border-radius: 12px;
+  background: var(--c-surface);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+}
+
+.live-card h2 {
+  margin: 0 0 0.7rem;
+  color: var(--c-slate-900);
+  font-size: 1.15rem;
+}
+
+.live-card p {
+  margin: 0;
+  color: var(--c-slate-600);
+}
+
+.live-card__scroll {
+  overflow: auto;
+}
+
+.live-card table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.live-card th,
+.live-card td {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--c-line-soft);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.live-card th {
+  position: sticky;
+  top: 0;
+  background: var(--c-surface);
+  color: var(--c-slate-600);
+  font-size: 0.82rem;
+}
+
+.live-card td.live-card__name {
+  white-space: normal;
+}
+
+.live-card td button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--c-link);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.atis-card {
+  margin-bottom: 1.5rem;
+}
+
+.atis-card p {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* Too narrow for one row: the tabs go below the airport. */
+@media (max-width: 1080px) {
+  .airport-head {
+    flex-wrap: wrap;
+  }
+
+  .airport-tabs {
+    flex: 1 0 100%;
+    order: 1;
+    min-width: 0;
+    margin-top: 0.75rem;
+  }
+}
+
+@media (max-width: 900px) {
+  .airport-page {
+    --airport-map-height: 62vh;
+
+    padding-inline: 0;
+  }
+
+  .map-panel__lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 720p and wider: the lists on the left and the map on the right. Only this panel is wider than the page, so the tabs
+   stay in place. */
+@media (min-width: 1200px) {
+  .map-panel {
+    grid-template-columns: 23rem minmax(0, 1fr);
+    margin-inline: calc(50% - min(50vw - 2rem, 55rem));
+  }
+
+  .map-panel__map {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+
+  .map-panel__lists {
+    display: flex;
+    flex-direction: column;
+    grid-area: 1 / 1;
+    height: calc(var(--airport-map-height) + 2px);
+  }
+
+  .map-panel__note {
+    grid-area: 2 / 1;
+    margin-top: -0.75rem;
+  }
+
+  .map-panel .live-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .live-card--atc {
+    flex: 0 1 auto;
+    max-height: 50%;
+  }
+
+  .live-card--aircraft {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+}
+
+/* 1080p and wider (also at 125% Windows scaling): room for wider lists and a taller map. */
+@media (min-width: 1500px) {
+  .airport-page {
+    --airport-map-height: clamp(30rem, 100vh - 13.5rem, 62rem);
+  }
+
+  .map-panel {
+    grid-template-columns: 26rem minmax(0, 1fr);
+  }
+}

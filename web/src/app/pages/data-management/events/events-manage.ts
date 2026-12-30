@@ -102,6 +102,8 @@ interface EventRow {
   /** Whether Manage Integrations has a working Discord webhook / Facebook Page (an admin sets them there). */
   discord_status: IntegrationStatus;
   facebook_status: IntegrationStatus;
+  /** The built-in "admin" account may post the event to the test channel (the server checks it again). */
+  test_allowed: boolean;
   /** Waiting for an approval: not on the Home page and not posted yet. */
   approval_pending: boolean;
   /** Names of the approvers of a pending event: any one of them can approve it. */
@@ -247,6 +249,8 @@ export class EventsManageComponent implements OnInit, OnDestroy {
   discordSuccess = '';
   isDiscordSaving = false;
   isDiscordSending = false;
+  /** Stands for the tests in the list below: they share one cooldown. */
+  readonly testCooldownId = 0;
   /** When "Send now" last posted each event (ms), by event id: the buttons count their cooldown from it. */
   private readonly sentAtByEventId = new Map<number, number>();
   private cooldownTimer?: ReturnType<typeof setInterval>;
@@ -1176,6 +1180,38 @@ export class EventsManageComponent implements OnInit, OnDestroy {
             this.startCooldownTimerIfNeeded();
           }
           this.discordError = this.discordErrorMessage(error, 'Unable to send the event to Discord.');
+          this.changeDetectorRef.detectChanges();
+        },
+      });
+  }
+
+  /** Posts the event, with the Additional message as typed, to the test channel only; nothing changes on the event. */
+  sendTest(): void {
+    const event = this.discordEvent;
+    if (!event || this.isDiscordSending || this.sendNowSecondsLeft(this.testCooldownId) > 0) {
+      return;
+    }
+
+    this.discordError = '';
+    this.discordSuccess = '';
+    this.isDiscordSending = true;
+    this.http
+      .post(
+        `${EVENTS_API}/${event.id}/discord-notifications/send-test`,
+        { message: this.discordMessage.trim() },
+        { headers: this.authService.getAdminApiHeaders() },
+      )
+      .subscribe({
+        next: () => {
+          this.isDiscordSending = false;
+          this.sentAtByEventId.set(this.testCooldownId, Date.now());
+          this.startCooldownTimerIfNeeded();
+          this.discordSuccess = 'The test was posted to the Discord test channel.';
+          this.changeDetectorRef.detectChanges();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.isDiscordSending = false;
+          this.discordError = this.discordErrorMessage(error, 'Unable to send the test to Discord.');
           this.changeDetectorRef.detectChanges();
         },
       });

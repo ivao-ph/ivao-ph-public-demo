@@ -506,14 +506,32 @@
             right away, including the Additional message above. It does not save the settings: press Save Settings for
             that. The button works again after 30 seconds.
           </small>
-          <button
-            type="button"
-            class="universal-button universal-button--warning"
-            [disabled]="discordItem.approval_pending || isDiscordSending || sendNowSecondsLeft(discordItem.id) > 0"
-            (click)="sendNow()"
-          >
-            {{ sendNowLabel(discordItem.id) }}
-          </button>
+          <div class="manage-toolbar-actions">
+            <button
+              type="button"
+              class="universal-button universal-button--warning"
+              [disabled]="discordItem.approval_pending || isDiscordSending || sendNowSecondsLeft(discordItem.id) > 0"
+              (click)="sendNow()"
+            >
+              {{ sendNowLabel(discordItem.id) }}
+            </button>
+            @if (discordItem.test_allowed) {
+              <button
+                type="button"
+                class="universal-button universal-button--edit"
+                [disabled]="isDiscordSending || sendNowSecondsLeft(testCooldownId) > 0"
+                (click)="sendTest()"
+              >
+                Send Test
+              </button>
+            }
+          </div>
+          @if (discordItem.test_allowed) {
+            <small class="universal-helper-text-gray">
+              Send Test posts this event only to the Discord test channel, marked "TEST". Only the admin account sees
+              it.
+            </small>
+          }
         </div>
 
         <div class="manage-modal-actions">

@@ -11,7 +11,7 @@ export type ThemePreference = 'light' | 'dark' | 'system';
 export const THEME_PREFERENCES: readonly ThemePreference[] = ['light', 'dark', 'system'];
 
 export interface AdminSessionUser {
-  login_email: string;
+  login_vid: string;
   nickname: string | null;
   first_name: string | null;
   middle_name: string | null;
@@ -55,6 +55,25 @@ interface LoginApiResponse {
   user: AdminSessionUser;
 }
 
+interface IvaoStartResponse {
+  authorize_url: string;
+  state: string;
+  code_verifier: string;
+}
+
+/** What this browser remembers while the person is on IVAO's log-in page; used once. */
+export interface PendingIvaoLogin {
+  state: string;
+  codeVerifier: string;
+  redirectUri: string;
+  /** The VID typed on the Log In page; null when the log-in was started elsewhere. */
+  vid: string | null;
+  /** The page of this site that opens after the log-in. */
+  returnPath: string;
+}
+
+const PENDING_IVAO_LOGIN_KEY = 'ivao_pending_login_v1';
+
 interface SessionApiResponse {
   valid: boolean;
   user: AdminSessionUser;
@@ -91,9 +110,10 @@ export class AdminAuthService {
     this.watchBrowserSession();
   }
 
-  login(loginEmail: string, loginPassword: string): Observable<LoginApiResponse> {
+  /** The built-in admin's password login. Everybody else logs in with IVAO (`startIvaoLogin`). */
+  login(loginVid: string, loginPassword: string): Observable<LoginApiResponse> {
     const formBody = new URLSearchParams();
-    formBody.set('login_email', loginEmail);
+    formBody.set('login_vid', loginVid);
     formBody.set('login_password', loginPassword);
 
     return this.http
@@ -103,21 +123,74 @@ export class AdminAuthService {
           'Content-Type': 'application/x-www-form-urlencoded',
         }),
       })
+      .pipe(tap((response) => this.storeLogin(response)));
+  }
+
+  /**
+   * Leaves for IVAO's log-in page, which comes back to /login/ivao. `vid` is the VID typed on the Log In page: another
+   * person may still be logged in at IVAO in this browser, so the server compares the two.
+   */
+  startIvaoLogin(vid: string | null, returnPath = '/home'): Observable<void> {
+    const redirectUri = new URL('login/ivao', document.baseURI).href;
+
+    return this.http
+      .post<IvaoStartResponse>(
+        `${environment.adminAuthApi}/ivao/start`,
+        { redirect_uri: redirectUri },
+        { headers: this.getPublicApiHeaders() },
+      )
       .pipe(
-        tap((response) => {
-          this.session = {
-            token: response.token,
-            expiresAt: response.expires_at,
-            clockOffsetMs: this.computeClockOffsetMs(response.server_time),
-            user: {
-              ...this.normalizeSessionUser(response.user),
-            },
+        map((response) => {
+          const pending: PendingIvaoLogin = {
+            state: response.state,
+            codeVerifier: response.code_verifier,
+            redirectUri,
+            vid,
+            returnPath,
           };
-          this.lastRevalidatedAt = Date.now();
-          this.persistSession();
-          this.notifySessionChanged();
+          sessionStorage.setItem(PENDING_IVAO_LOGIN_KEY, JSON.stringify(pending));
+          window.location.assign(response.authorize_url);
         }),
       );
+  }
+
+  /** The log-in this browser started, or null; it is forgotten here, so an answer from IVAO is used only once. */
+  takePendingIvaoLogin(): PendingIvaoLogin | null {
+    try {
+      const pending = JSON.parse(sessionStorage.getItem(PENDING_IVAO_LOGIN_KEY) || 'null') as PendingIvaoLogin | null;
+      sessionStorage.removeItem(PENDING_IVAO_LOGIN_KEY);
+      return pending?.state && pending.codeVerifier ? pending : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Signs in with the code IVAO sent back. */
+  completeIvaoLogin(code: string, pending: PendingIvaoLogin): Observable<void> {
+    return this.http
+      .post<LoginApiResponse>(
+        `${environment.adminAuthApi}/ivao/login`,
+        {
+          code,
+          code_verifier: pending.codeVerifier,
+          redirect_uri: pending.redirectUri,
+          ...(pending.vid ? { vid: pending.vid } : {}),
+        },
+        { headers: this.getPublicApiHeaders() },
+      )
+      .pipe(map((response) => this.storeLogin(response)));
+  }
+
+  private storeLogin(response: LoginApiResponse): void {
+    this.session = {
+      token: response.token,
+      expiresAt: response.expires_at,
+      clockOffsetMs: this.computeClockOffsetMs(response.server_time),
+      user: this.normalizeSessionUser(response.user),
+    };
+    this.lastRevalidatedAt = Date.now();
+    this.persistSession();
+    this.notifySessionChanged();
   }
 
   requestPasswordReset(loginEmail: string): Observable<{ success: boolean }> {
@@ -228,6 +301,12 @@ export class AdminAuthService {
 
   /** Ends the session. The site is public, so signing out lands on the Home page. */
   logout(redirectToHome = true): void {
+    if (this.ensureActiveSession()) {
+      // Ends the log-in at IVAO too. Signing out here does not wait for it or depend on it.
+      this.http
+        .post(`${environment.adminAuthApi}/logout`, {}, { headers: this.getAdminApiHeaders() })
+        .subscribe({ error: () => undefined });
+    }
     this.clearSession();
 
     if (redirectToHome) {
@@ -267,7 +346,7 @@ export class AdminAuthService {
     const nickname = String(user.nickname || '').trim();
     const firstName = String(user.first_name || '').trim();
     const lastName = String(user.last_name || '').trim();
-    const loginEmail = String(user.login_email || '').trim();
+    const loginVid = String(user.login_vid || '').trim();
 
     if (nickname) {
       return nickname;
@@ -281,14 +360,14 @@ export class AdminAuthService {
       return firstName || lastName;
     }
 
-    return loginEmail || null;
+    return loginVid || null;
   }
 
   updateCurrentUserProfile(
-    originalLoginEmail: string,
+    originalLoginVid: string,
     userProfile: Pick<
       AdminSessionUser,
-      | 'login_email'
+      | 'login_vid'
       | 'nickname'
       | 'first_name'
       | 'middle_name'
@@ -303,8 +382,8 @@ export class AdminAuthService {
       return;
     }
 
-    const activeLoginEmail = this.session!.user.login_email.trim().toLowerCase();
-    if (activeLoginEmail !== originalLoginEmail.trim().toLowerCase()) {
+    const activeLoginVid = this.session!.user.login_vid.trim().toLowerCase();
+    if (activeLoginVid !== originalLoginVid.trim().toLowerCase()) {
       return;
     }
 
@@ -425,14 +504,17 @@ export class AdminAuthService {
       '/pilots-lounge',
       '/atc-lounge',
       '/documents',
-      '/charts',
+      '/airports',
+      '/charts', // the old address of /airports
       '/sceneries',
+      '/live-traffic',
       '/contacts',
       '/privacy-policy',
       '/atc-session-lookup',
       '/todo-list',
       '/upload-file',
       '/login',
+      '/login/ivao',
       '/forgot-password',
       '/set-password',
     ]);
@@ -570,7 +652,7 @@ export class AdminAuthService {
 
   private normalizeSessionUser(rawUser: any): AdminSessionUser {
     return {
-      login_email: String(rawUser?.login_email || ''),
+      login_vid: String(rawUser?.login_vid || ''),
       nickname: rawUser?.nickname ?? null,
       first_name: rawUser?.first_name ?? null,
       middle_name: rawUser?.middle_name ?? null,

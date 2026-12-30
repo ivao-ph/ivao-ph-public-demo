@@ -1,0 +1,202 @@
+:host {
+  position: relative;
+  display: block;
+}
+
+svg {
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.airport-field {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  box-sizing: border-box;
+  height: 48px;
+  margin: 0;
+  padding: 0 0.7rem;
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  background: var(--c-surface);
+  color: var(--c-brand-ink);
+  cursor: text;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.airport-field:hover {
+  border-color: var(--c-line-focus);
+}
+
+.airport-field:focus-within {
+  border-color: var(--c-link);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-link) 20%, transparent);
+}
+
+.airport-field__text {
+  flex: 1 1 0;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.airport-field__text small {
+  display: block;
+  color: var(--c-slate-500);
+  font-size: 0.72rem;
+}
+
+.airport-field__line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.airport-field input {
+  flex: 0 0 3.2rem;
+  width: 3.2rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--c-brand-ink);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.airport-field--open input {
+  flex: 1 1 0;
+  font-weight: 600;
+}
+
+.airport-field input::placeholder {
+  color: var(--c-slate-500);
+  font-weight: 400;
+}
+
+.airport-field__name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--c-slate-700);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.airport-field__arrow {
+  color: var(--c-slate-500);
+  transition: transform 0.15s;
+}
+
+.airport-field--open .airport-field__arrow {
+  transform: rotate(180deg);
+}
+
+/* Over the page and the map, under the site header's menus (z-index 20). */
+.airport-panel {
+  position: absolute;
+  z-index: 15;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  left: 0;
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  background: var(--c-surface);
+  box-shadow: 0 14px 36px rgb(15 23 42 / 22%);
+}
+
+.airport-panel[hidden],
+.airport-field__name[hidden] {
+  display: none;
+}
+
+.airport-list {
+  max-height: min(21rem, 50vh);
+  padding: 0 0.4rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.airport-list__heading {
+  position: sticky;
+  top: 0;
+  padding: 0.6rem 0.6rem 0.35rem;
+  background: var(--c-surface);
+  color: var(--c-slate-500);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.airport-option {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  color: var(--c-slate-900);
+  font-size: 0.92rem;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.airport-option[data-active] {
+  background: var(--c-tint-2);
+}
+
+.airport-option b {
+  flex: 0 0 3.4rem;
+  padding: 0.2rem 0;
+  border-radius: 6px;
+  background: var(--c-badge-bg);
+  color: var(--c-badge-ink);
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.airport-option__name {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.airport-option--current .airport-option__name {
+  font-weight: 600;
+}
+
+.airport-option svg {
+  color: var(--c-link);
+  stroke-width: 3;
+}
+
+.airport-option b .match {
+  text-decoration: underline;
+}
+
+.airport-option__name .match {
+  color: var(--c-link);
+  font-weight: 700;
+}
+
+.airport-panel__status {
+  margin: 0;
+  padding: 0.45rem 1rem;
+  border-top: 1px solid var(--c-line-soft);
+  background: var(--c-tint-1);
+  color: var(--c-slate-600);
+  font-size: 0.8rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .airport-field,
+  .airport-field__arrow {
+    transition: none;
+  }
+}
