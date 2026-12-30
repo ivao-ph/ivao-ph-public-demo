@@ -1010,13 +1010,16 @@ export const demoDataInterceptor: HttpInterceptorFn = (req, next) => {
 
   if (path?.startsWith(ATC_BOOKINGS_PATH)) {
     // Like the real site: only for who logged in (as the dummy user).
-    if (readDemoSessionUser() === null) {
+    const user = readDemoSessionUser();
+    if (user === null) {
       return throwError(() => new HttpErrorResponse({ status: 401, error: { message: 'Please log in again.' } }));
     }
+    // The Worker decides which VIDs may send to Discord.
+    const headers = new HttpHeaders({ 'X-Demo-Vid': String(user['login_vid'] ?? '') });
     const action = path.slice(ATC_BOOKINGS_PATH.length);
     return ATC_LOOKUP_WORKER_URL === ''
       ? sampleBookingsResponse(req.method, action, new URLSearchParams(req.params.toString()))
-      : next(req.clone({ url: `${ATC_LOOKUP_WORKER_URL}/atc-bookings${action}`, headers: new HttpHeaders() }));
+      : next(req.clone({ url: `${ATC_LOOKUP_WORKER_URL}/atc-bookings${action}`, headers }));
   }
 
   const approvalAction = path === null ? null : /^\/event-approvals\/(\d+)\/(approve|dismiss)$/.exec(path);
