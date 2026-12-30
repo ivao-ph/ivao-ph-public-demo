@@ -4,10 +4,23 @@ import {
   HttpHandlerFn,
   HttpHeaders,
   HttpInterceptorFn,
+  HttpParams,
   HttpRequest,
   HttpResponse,
 } from '@angular/common/http';
-import { Observable, catchError, filter, forkJoin, from, map, of, shareReplay, switchMap, throwError } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  filter,
+  forkJoin,
+  from,
+  map,
+  of,
+  shareReplay,
+  switchMap,
+  throwError,
+  timeout,
+} from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import { AtcLookupResult } from './atc-lookup-format';
@@ -38,6 +51,7 @@ import { AirportPosition, PHILIPPINE_AIRPORTS } from './demo-airport-positions';
  *  - `/manage-integrations`: empty settings (an admin page, which the demo user cannot open).
  *  - `/pilots/online`, `/atc/online` and `/airport-traffic/:icao`: the live IVAO feed, read straight from the browser (the
  *    feed allows cross-origin requests) and reshaped the way the real backend does.
+ *    Who is logged in with IVAO gets the names from the Worker (`fillNames`).
  *  - `/weather/:icao/metar`: the live METAR from VATSIM's public METAR service (it allows
  *    cross-origin requests), with the nearest airport's METAR when the airport has none.
  *  - `/weather/:icao/taf`: no live TAF: no free TAF service allows requests from a browser, and the
@@ -187,7 +201,7 @@ interface Whazzup {
 }
 
 interface DemoAtc {
-  /** The IVAO VID, shown because the demo knows no names. */
+  /** The IVAO VID, shown while there is no name. */
   vid: string;
   name: string | null;
   /** IVAO session id, used to link to the controller on Webeye; null when the feed has none. */
@@ -213,9 +227,21 @@ function vidOf(userId: unknown): string {
   return typeof userId === 'number' || typeof userId === 'string' ? String(userId).trim() : '';
 }
 
-/** Same rules as the backend's PilotsService. */
+interface PilotDetails {
+  callsign: string;
+  aircraft: string;
+  departure: string;
+  arrival: string;
+  altitudeFt: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  onGround: boolean;
+  groundAirport: string | null;
+}
+
+/** Same rules as the backend's PilotsService; `fillNames` adds the names. */
 function buildPilots(feed: Whazzup) {
-  const pilots = [];
+  const pilots: (OnlinePerson & PilotDetails)[] = [];
   for (const pilot of feed.pilots) {
     const departure = text(pilot.flightPlan?.departureId);
     const arrival = text(pilot.flightPlan?.arrivalId);
@@ -234,6 +260,7 @@ function buildPilots(feed: Whazzup) {
     pilots.push({
       vid: vidOf(pilot.userId),
       name: null,
+      sessionId: finite(pilot.id),
       callsign: text(pilot.callsign),
       aircraft: text(pilot.flightPlan?.aircraftId),
       departure,
@@ -327,7 +354,7 @@ const NEARBY_KM = 100;
 /** The first ATIS line names the voice server, which is of no use on the website. */
 const VOICE_SERVER_LINE = /^\S+\.ivao\.aero\/\S*$/i;
 
-/** Same rules as the backend's AirportTrafficService; without names, as for a visitor who is not logged in. */
+/** Same rules as the backend's AirportTrafficService; `fillNames` adds the names. */
 function buildAirportTraffic(feed: Whazzup, airport: AirportPosition) {
   const aircraft = feed.pilots.flatMap((pilot) => {
     const sessionId = finite(pilot.id);
@@ -346,7 +373,7 @@ function buildAirportTraffic(feed: Whazzup, airport: AirportPosition) {
       {
         sessionId,
         vid: vidOf(pilot.userId),
-        name: null,
+        name: null as string | null,
         callsign: text(pilot.callsign),
         aircraft: text(pilot.flightPlan?.aircraftId),
         departure: text(pilot.flightPlan?.departureId),
@@ -1070,6 +1097,81 @@ function workerHeaders(): HttpHeaders {
   return session ? new HttpHeaders({ 'X-Demo-Session': session }) : new HttpHeaders();
 }
 
+/** Keep in step with MAX_PEOPLE of the Worker. The others are asked for at the next refresh. */
+const MAX_NAMES_ASKED = 40;
+const NAMES_TIMEOUT_MS = 8000;
+const KEEP_NAME_MS = 6 * 60 * 60 * 1000;
+/** Somebody without a name, or whom the Worker gave no answer for, is asked for again after this long. */
+const KEEP_NO_NAME_MS = 5 * 60 * 1000;
+const RETRY_NAMES_MS = 60 * 1000;
+
+/** The names IVAO showed the person who is logged in, by VID; for another log-in it starts over. */
+let knownNames: { session: string; names: Map<string, { name: string | null; until: number }> } | null = null;
+
+interface OnlinePerson {
+  vid: string;
+  name: string | null;
+  sessionId: number | null;
+}
+
+/**
+ * Fills in the names of who is online for a visitor who is logged in with IVAO, as the real backend does; everybody else
+ * sees VIDs. Never fails: without an answer the VIDs stay. Tells whether the log-in has ended at IVAO.
+ */
+function fillNames(
+  people: readonly OnlinePerson[],
+  req: HttpRequest<unknown>,
+  next: HttpHandlerFn,
+): Observable<boolean> {
+  const session = readIvaoSession();
+  if (session === null || ATC_LOOKUP_WORKER_URL === '') {
+    return of(false);
+  }
+  if (knownNames?.session !== session) {
+    knownNames = { session, names: new Map() };
+  }
+  const { names } = knownNames;
+  const now = Date.now();
+  const unknown = [...new Map(people.map((person) => [person.vid, person])).values()]
+    .filter(({ vid }) => /^\d{1,10}$/.test(vid) && (names.get(vid)?.until ?? 0) <= now)
+    .slice(0, MAX_NAMES_ASKED)
+    .map(({ vid, sessionId }) => ({ vid, sessionId }));
+  const fill = (isEnded: boolean): boolean => {
+    people.forEach((person) => (person.name = names.get(person.vid)?.name ?? null));
+    return isEnded;
+  };
+  if (unknown.length === 0) {
+    return of(fill(false));
+  }
+  return next(
+    req.clone({
+      method: 'POST',
+      url: `${ATC_LOOKUP_WORKER_URL}/ivao/names`,
+      params: new HttpParams(),
+      body: { people: unknown },
+      headers: workerHeaders(),
+    }),
+  ).pipe(
+    filter((event): event is HttpResponse<unknown> => event instanceof HttpResponse),
+    timeout(NAMES_TIMEOUT_MS),
+    map((event) => {
+      const found = (event.body as { names: Record<string, string> }).names;
+      unknown.forEach(({ vid }) => {
+        const name = found[vid] ?? null;
+        names.set(vid, { name, until: now + (name ? KEEP_NAME_MS : KEEP_NO_NAME_MS) });
+      });
+      return fill(false);
+    }),
+    catchError((error: unknown) => {
+      const isEnded = error instanceof HttpErrorResponse && error.status === 401;
+      if (!isEnded) {
+        unknown.forEach(({ vid }) => names.set(vid, { name: null, until: now + RETRY_NAMES_MS }));
+      }
+      return of(fill(isEnded));
+    }),
+  );
+}
+
 export const demoDataInterceptor: HttpInterceptorFn = (req, next) => {
   const apiBase = environment.apiUrl.replace(/\/$/, '');
   const path = req.url.startsWith(apiBase) ? req.url.slice(apiBase.length).split('?')[0] : null;
@@ -1203,10 +1305,11 @@ export const demoDataInterceptor: HttpInterceptorFn = (req, next) => {
 
   if (path === '/pilots/online' || path === '/atc/online') {
     return loadFeed(download).pipe(
-      map(
-        (feed) =>
-          new HttpResponse({ status: 200, body: path === '/pilots/online' ? buildPilots(feed) : buildAtc(feed) }),
-      ),
+      switchMap((feed) => {
+        const body = path === '/pilots/online' ? buildPilots(feed) : buildAtc(feed);
+        const people = 'pilots' in body ? body.pilots : body.groups.flatMap((group) => group.controllers);
+        return fillNames(people, req, next).pipe(map(() => new HttpResponse({ status: 200, body })));
+      }),
     );
   }
 
@@ -1214,7 +1317,14 @@ export const demoDataInterceptor: HttpInterceptorFn = (req, next) => {
   if (traffic !== null) {
     const airport = PHILIPPINE_AIRPORTS.find(({ icao }) => icao === decodeURIComponent(traffic[1]).toUpperCase());
     return airport
-      ? loadFeed(download).pipe(map((feed) => new HttpResponse({ status: 200, body: buildAirportTraffic(feed, airport) })))
+      ? loadFeed(download).pipe(
+          switchMap((feed) => {
+            const body = buildAirportTraffic(feed, airport);
+            return fillNames([...body.aircraft, ...body.atc], req, next).pipe(
+              map((ivaoLoginEnded) => new HttpResponse({ status: 200, body: { ...body, ivaoLoginEnded } })),
+            );
+          }),
+        )
       : throwError(() => new HttpErrorResponse({ status: 404, error: { message: 'This is not a known Philippine airport.' } }));
   }
 
