@@ -1,3 +1,4 @@
+import { AtcLookupResult } from '../../shared/atc-lookup-format';
 import {
   durationText,
   fullDate,
@@ -6,7 +7,7 @@ import {
   zuluTime,
 } from '../data-management/atc-bookings/atc-bookings-format';
 
-/** One session, as returned by GET /api/atc-lookup/sessions. */
+/** One session, as returned by GET /api/atc-lookup/sessions and POST /api/atc-lookup. */
 export interface AtcSession {
   readonly id: number;
   readonly position: string;
@@ -26,6 +27,8 @@ export interface AtcSessionsResponse {
   /** The date filter that was applied; both null for the past 30 days. */
   readonly from_date: string | null;
   readonly to_date: string | null;
+  /** Only for a VID lookup: who was looked up. */
+  readonly members?: readonly AtcLookupResult[];
 }
 
 /** One session, or in the simplified view the sessions of one controller at one position on one day. */
@@ -38,7 +41,8 @@ export interface AtcSessionGroup extends AtcSession {
 /** One row as shown in the table and written to the exported files. */
 export interface AtcSessionRow {
   readonly id: number;
-  readonly status: 'Online' | 'Ended';
+  /** "None": a VID of the lookup without any session. */
+  readonly status: 'Online' | 'Ended' | 'None';
   readonly position: string;
   readonly frequency: string;
   readonly controller: string;
@@ -49,6 +53,9 @@ export interface AtcSessionRow {
   readonly pht: string;
   readonly sessions: string;
   readonly duration: string;
+  /** Shown for a VID lookup only. */
+  readonly memberSince: string;
+  readonly listedSince: string;
 }
 
 const NO_VALUE = '-';
@@ -93,7 +100,11 @@ export function simplify(groups: readonly AtcSessionGroup[]): AtcSessionGroup[] 
 
 /** The search box: every word that was typed must be the position, the name, the VID, the rating or the division. */
 export function matchesSearch(session: AtcSession, search: string): boolean {
-  const text = [session.position, session.name, session.vid, session.rating, session.division].join(' ').toLowerCase();
+  return matchesWords([session.position, session.name, session.vid, session.rating, session.division], search);
+}
+
+function matchesWords(values: readonly (string | null)[], search: string): boolean {
+  const text = values.join(' ').toLowerCase();
   return search
     .toLowerCase()
     .split(/\s+/)
@@ -106,7 +117,42 @@ function spanText(start: Date, end: Date | null, time: (date: Date) => string): 
   return `${fullDate(start)}, ${time(start)} - ${end ? time(end) : 'now'}${days > 0 ? ` (+${days})` : ''}`;
 }
 
-export function toSessionRow(group: AtcSessionGroup, is12h: boolean): AtcSessionRow {
+const dayText = (moment: string | null | undefined): string => (moment ? fullDate(new Date(moment)) : NO_VALUE);
+
+/** The name of somebody who was looked up; a nickname is marked as one. */
+const memberName = (member: AtcLookupResult): string | null =>
+  member.name && member.nameSource === 'nickname' ? `${member.name} (nickname)` : member.name;
+
+/** The members of a VID lookup without any session, each as a row that says so. The search box applies to them too. */
+export function toRowsWithoutSession(
+  members: readonly AtcLookupResult[],
+  sessions: readonly AtcSession[],
+  search: string,
+): AtcSessionRow[] {
+  const found = new Set(sessions.map(({ vid }) => vid));
+  const reasons = { ok: 'No ATC session', 'not-found': 'No IVAO account', failed: 'IVAO did not answer, search again' };
+  return members
+    .filter((member) => !found.has(member.vid) && matchesWords([member.name, member.vid], search))
+    .map((member, index) => ({
+      // Below zero, so never the id of a session.
+      id: -1 - index,
+      status: 'None',
+      position: NO_VALUE,
+      frequency: NO_VALUE,
+      controller: memberName(member) || NO_VALUE,
+      vid: member.vid,
+      rating: NO_VALUE,
+      division: NO_VALUE,
+      zulu: reasons[member.status],
+      pht: NO_VALUE,
+      sessions: '0',
+      duration: NO_VALUE,
+      memberSince: dayText(member.ivaoMemberSince),
+      listedSince: dayText(member.listedSince),
+    }));
+}
+
+export function toSessionRow(group: AtcSessionGroup, is12h: boolean, member?: AtcLookupResult): AtcSessionRow {
   const start = Date.parse(group.started_at);
   const end = group.ended_at === null ? null : Date.parse(group.ended_at);
   return {
@@ -114,7 +160,7 @@ export function toSessionRow(group: AtcSessionGroup, is12h: boolean): AtcSession
     status: end === null ? 'Online' : 'Ended',
     position: group.position,
     frequency: group.frequency?.toFixed(3) ?? NO_VALUE,
-    controller: group.name || NO_VALUE,
+    controller: (member && memberName(member)) || group.name || NO_VALUE,
     vid: group.vid || NO_VALUE,
     rating: group.rating || NO_VALUE,
     division: group.division || NO_VALUE,
@@ -122,6 +168,8 @@ export function toSessionRow(group: AtcSessionGroup, is12h: boolean): AtcSession
     pht: spanText(inPhilippines(start), end === null ? null : inPhilippines(end), (date) => phtTime(date, is12h)),
     sessions: String(group.count),
     duration: lengthText(group.milliseconds),
+    memberSince: dayText(member?.ivaoMemberSince),
+    listedSince: dayText(member?.listedSince),
   };
 }
 
@@ -133,8 +181,8 @@ export function totalText(groups: readonly AtcSessionGroup[]): string {
   return `${count} ${count === 1 ? 'session' : 'sessions'}${time}, ${controllers} ${controllers === 1 ? 'controller' : 'controllers'}`;
 }
 
-/** What the list covers: "Past 30 days", "1 Dec 2026 to 5 Dec 2026", "From 1 Dec 2026" or "Until 5 Dec 2026". */
-export function periodText(fromDate: string | null, toDate: string | null): string {
+/** What the list covers: "Past 30 days" ("Past 12 months" for a VID lookup), "1 Dec 2026 to 5 Dec 2026", "From 1 Dec 2026" or "Until 5 Dec 2026". */
+export function periodText(fromDate: string | null, toDate: string | null, isLookup = false): string {
   const day = (date: string) => fullDate(new Date(`${date}T00:00:00Z`));
   if (fromDate && toDate) {
     return fromDate === toDate ? day(fromDate) : `${day(fromDate)} to ${day(toDate)}`;
@@ -142,11 +190,14 @@ export function periodText(fromDate: string | null, toDate: string | null): stri
   if (fromDate) {
     return `From ${day(fromDate)}`;
   }
-  return toDate ? `Until ${day(toDate)}` : 'Past 30 days';
+  return toDate ? `Until ${day(toDate)}` : isLookup ? 'Past 12 months' : 'Past 30 days';
 }
 
-/** The headings of the table and of the exported files; only the simplified view has the number of sessions. */
-export function sessionHeaders(isSimplified: boolean): string[] {
+/**
+ * The headings of the table and of the exported files. Only the simplified view has the number of sessions, and only a VID
+ * lookup the membership dates.
+ */
+export function sessionHeaders(isSimplified: boolean, isLookup = false): string[] {
   return [
     'Status',
     'Position',
@@ -159,13 +210,18 @@ export function sessionHeaders(isSimplified: boolean): string[] {
     'Date and Time (PHT)',
     ...(isSimplified ? ['Sessions'] : []),
     'Duration',
+    ...(isLookup ? ['IVAO Member Since', 'PH List Since'] : []),
   ];
 }
 
 /** The table as rows of text, headings first. */
-export function toSessionExportRows(rows: readonly AtcSessionRow[], isSimplified: boolean): string[][] {
+export function toSessionExportRows(
+  rows: readonly AtcSessionRow[],
+  isSimplified: boolean,
+  isLookup = false,
+): string[][] {
   return [
-    sessionHeaders(isSimplified),
+    sessionHeaders(isSimplified, isLookup),
     ...rows.map((row) => [
       row.status,
       row.position,
@@ -178,6 +234,7 @@ export function toSessionExportRows(rows: readonly AtcSessionRow[], isSimplified
       row.pht,
       ...(isSimplified ? [row.sessions] : []),
       row.duration,
+      ...(isLookup ? [row.memberSince, row.listedSince] : []),
     ]),
   ];
 }

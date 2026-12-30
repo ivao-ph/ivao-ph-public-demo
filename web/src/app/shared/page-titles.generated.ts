@@ -36,7 +36,7 @@ export const DATA_MANAGE_PAGE_TITLES: Readonly<Record<string, PageTitleEntry>> =
     title: 'ATC Session Lookup',
     subtitle: '',
     description:
-      'See every online session at the ATC positions of the Philippines, now and in the past, booked or not, and look up the last ATC session of a VID.',
+      'See every online session at the ATC positions of the Philippines, now and in the past, booked or not, or look up the sessions of chosen VIDs.',
     tabTitle: 'IVAO Philippines - ATC Session Lookup',
   },
   CHARTS: {

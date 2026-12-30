@@ -1,13 +1,12 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { Subscription } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { PlaceholderBannerDataManagementComponent } from '../../placeholders/banner/placeholder-banner-data-management';
 import { AdminAuthService } from '../../services/admin-auth.service';
-import { AtcSessionLookupService } from '../../services/atc-session-lookup.service';
-import { ATC_LOOKUP_HEADERS, MAX_LOOKUP_VIDS, toExportRows } from '../../shared/atc-lookup-format';
+import { MAX_LOOKUP_VIDS, parseVids } from '../../shared/atc-lookup-format';
 import { injectCurrentPage } from '../../shared/page-titles';
 import { PopupMessageComponent } from '../../shared/popup/popup-message';
 import { buildSubmitErrorMessage } from '../../shared/submit-error-utils';
@@ -21,25 +20,25 @@ import {
   sessionHeaders,
   simplify,
   toGroups,
+  toRowsWithoutSession,
   toSessionExportRows,
   toSessionRow,
   totalText,
 } from './atc-sessions-format';
 
-const ATC_SESSIONS_API = `${environment.apiUrl.replace(/\/$/, '')}/atc-lookup/sessions`;
+const ATC_LOOKUP_API = `${environment.apiUrl.replace(/\/$/, '')}/atc-lookup`;
 const EXPORT_FAILED_MESSAGE = 'The file could not be created. Please try again.';
 
 type SessionsView = 'detailed' | 'simplified';
 
 /**
  * Data management page: every online session at the Philippine ATC positions, now and in the past, booked or not. The VID
- * Lookup button opens the search for the last ATC session of chosen VIDs.
+ * Lookup button opens a search that shows chosen VIDs in the same table, at any ATC position.
  */
 @Component({
   selector: 'app-atc-session-lookup',
   standalone: true,
   imports: [CommonModule, PlaceholderBannerDataManagementComponent, PopupMessageComponent, TablePaginationComponent],
-  providers: [AtcSessionLookupService],
   templateUrl: './atc-session-lookup.html',
   styleUrls: ['../../styles/data-manage/styles-atc-tables.css', './atc-session-lookup.css'],
 })
@@ -47,13 +46,21 @@ export class AtcSessionLookupComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AdminAuthService);
   private readonly files = inject(TemplateImportExportService);
-  readonly lookup = inject(AtcSessionLookupService);
   readonly page = injectCurrentPage();
 
   /* The VID lookup */
   readonly lookupOpen = signal(false);
-  readonly lookupHeaders = ATC_LOOKUP_HEADERS;
   readonly maxVids = MAX_LOOKUP_VIDS;
+  /** The VIDs the table shows; empty for everybody at the Philippine positions. */
+  readonly vids = signal<readonly string[]>([]);
+  readonly isSearchingVids = signal(false);
+  /** What was typed cannot be searched (shown under the field). */
+  readonly inputError = signal('');
+  /** What was typed that is not a VID. */
+  readonly skipped = signal<readonly string[]>([]);
+  /** The lookup needs a log-in with IVAO (the built-in admin has none, and it can end at IVAO). */
+  readonly ivaoLoginRequired = signal(false);
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
 
   /* The sessions table */
   readonly views: readonly { id: SessionsView; label: string }[] = [
@@ -86,10 +93,20 @@ export class AtcSessionLookupComponent implements OnInit {
     const groups = toGroups(found, list?.updated_at ?? '');
     return this.isSimplified() ? simplify(groups) : groups;
   });
-  readonly headers = computed(() => sessionHeaders(this.isSimplified()));
-  readonly rows = computed(() => this.groups().map((group) => toSessionRow(group, this.is12h())));
+  readonly isLookup = computed(() => this.vids().length > 0);
+  readonly headers = computed(() => sessionHeaders(this.isSimplified(), this.isLookup()));
+  readonly rows = computed(() => {
+    const { sessions = [], members = [] } = this.list() ?? {};
+    const byVid = new Map(members.map((member) => [member.vid, member]));
+    return [
+      ...this.groups().map((group) => toSessionRow(group, this.is12h(), byVid.get(group.vid))),
+      ...toRowsWithoutSession(members, sessions, this.search().trim()),
+    ];
+  });
   readonly total = computed(() => totalText(this.groups()));
-  readonly period = computed(() => periodText(this.list()?.from_date ?? null, this.list()?.to_date ?? null));
+  readonly period = computed(() =>
+    periodText(this.list()?.from_date ?? null, this.list()?.to_date ?? null, this.isLookup()),
+  );
   readonly updatedAt = computed(() => {
     const list = this.list();
     return list ? `Updated ${phtClock(list.updated_at, this.is12h())} PHT` : '';
@@ -114,7 +131,43 @@ export class AtcSessionLookupComponent implements OnInit {
   /** Enter searches; Shift+Enter is not caught here, so it still starts a new line. */
   onEnter(event: Event, text: string): void {
     event.preventDefault();
-    this.lookup.search(text);
+    this.searchVids(text);
+  }
+
+  /** Shows the typed VIDs in the table, and scrolls to it once they are there. */
+  searchVids(text: string): void {
+    if (this.isSearchingVids()) {
+      return;
+    }
+    const { vids, skipped } = parseVids(text);
+    this.skipped.set(skipped);
+    this.ivaoLoginRequired.set(false);
+    this.inputError.set('');
+    if (vids.length === 0) {
+      this.inputError.set('Enter at least one VID.');
+      return;
+    }
+    if (vids.length > MAX_LOOKUP_VIDS) {
+      this.inputError.set(`You entered ${vids.length} VIDs. Search up to ${MAX_LOOKUP_VIDS} at a time.`);
+      return;
+    }
+    this.load({ vids, isVidSearch: true });
+  }
+
+  /** Back to everybody at the Philippine positions. */
+  clearVids(field: HTMLTextAreaElement): void {
+    field.value = '';
+    this.skipped.set([]);
+    this.inputError.set('');
+    this.ivaoLoginRequired.set(false);
+    this.load({ vids: [] });
+  }
+
+  /** Leaves for IVAO's log-in page and comes back to this page. */
+  logInWithIvao(): void {
+    this.auth.startIvaoLogin(null, '/atc-session-lookup').subscribe({
+      error: (error: HttpErrorResponse) => this.error.set(this.errorMessage(error)),
+    });
   }
 
   onTabKey(event: KeyboardEvent): void {
@@ -155,49 +208,60 @@ export class AtcSessionLookupComponent implements OnInit {
   }
 
   refresh(): void {
-    this.load(true);
+    this.load({ refresh: true });
   }
 
-  private load(refresh = false): void {
-    // The answer for dates chosen earlier must not arrive after this one.
+  private load({ refresh = false, vids = this.vids(), isVidSearch = false } = {}): void {
+    // The answer for dates or VIDs chosen earlier must not arrive after this one.
     this.request?.unsubscribe();
     this.isLoading.set(true);
+    this.isSearchingVids.set(isVidSearch);
     this.loadError.set('');
     const { from, to } = this.appliedDates();
-    this.request = this.http
-      .get<AtcSessionsResponse>(ATC_SESSIONS_API, {
-        headers: this.auth.getAdminApiHeaders(),
-        params: {
-          ...(from ? { from_date: from } : {}),
-          ...(to ? { to_date: to } : {}),
-          ...(refresh ? { refresh: true } : {}),
-        },
-      })
-      .subscribe({
-        next: (response) => {
-          this.isLoading.set(false);
-          this.list.set(response);
-          this.pager.goTo(0);
-        },
-        error: (error: HttpErrorResponse) => {
-          this.isLoading.set(false);
-          const message = this.errorMessage(error);
-          // The sessions already on the page stay; without any, the reason takes their place.
-          (this.list() ? this.error : this.loadError).set(message);
-        },
-      });
+    const dates = { ...(from ? { from_date: from } : {}), ...(to ? { to_date: to } : {}) };
+    const headers = this.auth.getAdminApiHeaders();
+    const answer =
+      vids.length > 0
+        ? this.http.post<AtcSessionsResponse>(ATC_LOOKUP_API, { vids, ...dates }, { headers })
+        : this.http.get<AtcSessionsResponse>(`${ATC_LOOKUP_API}/sessions`, {
+            headers,
+            params: { ...dates, ...(refresh ? { refresh: true } : {}) },
+          });
+    this.request = answer.subscribe({
+      next: (response) => {
+        this.isLoading.set(false);
+        this.isSearchingVids.set(false);
+        this.vids.set(vids);
+        this.list.set(response);
+        this.pager.goTo(0);
+        if (isVidSearch) {
+          // Once the new rows are on the page.
+          setTimeout(() => this.scrollToTable());
+        }
+      },
+      error: (error: HttpErrorResponse) => {
+        this.isLoading.set(false);
+        this.isSearchingVids.set(false);
+        if (vids.length > 0 && error.error?.code === 'IVAO_LOGIN_REQUIRED') {
+          this.lookupOpen.set(true);
+          this.ivaoLoginRequired.set(true);
+          return;
+        }
+        const message = this.errorMessage(error);
+        // The sessions already on the page stay; without any, the reason takes their place.
+        (this.list() ? this.error : this.loadError).set(message);
+      },
+    });
   }
 
-  exportSessions(type: 'xlsx' | 'csv'): Promise<void> {
-    return this.export('sessions', type, toSessionExportRows(this.rows(), this.isSimplified()));
+  private scrollToTable(): void {
+    const isReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.panel()?.nativeElement.scrollIntoView({ behavior: isReduced ? 'auto' : 'smooth', block: 'start' });
   }
 
-  exportLookup(type: 'xlsx' | 'csv'): Promise<void> {
-    return this.export('vids', type, toExportRows(this.lookup.rows()));
-  }
-
-  private async export(content: 'sessions' | 'vids', type: 'xlsx' | 'csv', rows: string[][]): Promise<void> {
-    const fileName = `atc-session-lookup-demo-${content}-${this.files.getCurrentDateStamp()}.${type}`;
+  async exportSessions(type: 'xlsx' | 'csv'): Promise<void> {
+    const rows = toSessionExportRows(this.rows(), this.isSimplified(), this.isLookup());
+    const fileName = `atc-session-lookup-demo-${this.files.getCurrentDateStamp()}.${type}`;
     if (type === 'csv') {
       // A spreadsheet would run a CSV value starting with = + - @ as a formula (an IVAO nickname is free text).
       this.files.downloadCsv(

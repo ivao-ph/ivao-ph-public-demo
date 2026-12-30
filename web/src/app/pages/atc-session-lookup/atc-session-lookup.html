@@ -10,22 +10,25 @@
           class="universal-button universal-button--primary lookup-toggle"
           aria-controls="vid-lookup"
           [attr.aria-expanded]="lookupOpen()"
-          (click)="toggleLookup(vids)"
+          (click)="toggleLookup(vidField)"
         >
           {{ lookupOpen() ? 'Close VID Lookup' : 'VID Lookup' }}
         </button>
       </div>
     </div>
 
-    <app-popup-message type="error" [message]="lookup.error()" (closed)="lookup.error.set('')" />
     <app-popup-message type="error" [message]="error()" (closed)="error.set('')" />
 
     <section id="vid-lookup" class="lookup-panel" aria-label="VID Lookup" [hidden]="!lookupOpen()">
-      <form class="universal-form lookup-form" novalidate (submit)="$event.preventDefault(); lookup.search(vids.value)">
+      <form
+        class="universal-form lookup-form"
+        novalidate
+        (submit)="$event.preventDefault(); searchVids(vidField.value)"
+      >
         <label class="uf-field lookup-field">
           <span>VIDs</span>
           <textarea
-            #vids
+            #vidField
             id="vids"
             placeholder=" "
             maxlength="5000"
@@ -33,77 +36,32 @@
             spellcheck="false"
             data-lpignore="true"
             data-1p-ignore="true"
-            (keydown.enter)="onEnter($event, vids.value)"
+            (keydown.enter)="onEnter($event, vidField.value)"
           ></textarea>
         </label>
         <button
           type="submit"
           class="universal-button universal-button--primary universal-submit-btn lookup-form__button"
-          [disabled]="lookup.loading()"
+          [disabled]="isSearchingVids()"
         >
-          {{ lookup.loading() ? 'Searching...' : 'Search' }}
+          {{ isSearchingVids() ? 'Searching...' : 'Search' }}
         </button>
       </form>
       <p class="lookup-hint">
         Paste a column from Excel, or separate VIDs with commas, spaces or new lines. Up to {{ maxVids }} per search.
-        Enter searches; Shift+Enter adds a line.
+        Enter searches; Shift+Enter adds a line. The table below then shows only these VIDs, at any ATC position, for
+        the past 12 months or the dates of the Date Filter.
       </p>
 
       <div aria-live="polite">
-        <div class="lookup-login" *ngIf="lookup.ivaoLoginRequired()">
+        <div class="lookup-login" *ngIf="ivaoLoginRequired()">
           <p>Log in with IVAO to use this lookup. It asks IVAO in your name.</p>
-          <button
-            type="button"
-            class="universal-button universal-button--primary"
-            [disabled]="lookup.loading()"
-            (click)="lookup.logInWithIvao()"
-          >
+          <button type="button" class="universal-button universal-button--primary" (click)="logInWithIvao()">
             Log in with IVAO
           </button>
         </div>
-        <p class="status-box error" *ngIf="lookup.inputError()">{{ lookup.inputError() }}</p>
-        <p class="status-box" *ngIf="lookup.skipped().length">Skipped, not a VID: {{ lookup.skipped().join(', ') }}</p>
-      </div>
-
-      <div class="lookup-results" *ngIf="lookup.rows().length">
-        <div class="lookup-results__bar">
-          <p class="lookup-results__count">
-            {{ lookup.rows().length }} {{ lookup.rows().length === 1 ? 'VID' : 'VIDs' }}
-          </p>
-          <button type="button" class="universal-button universal-button--template" (click)="exportLookup('xlsx')">
-            Export to Excel
-          </button>
-          <button type="button" class="universal-button universal-button--edit" (click)="exportLookup('csv')">
-            Export to CSV
-          </button>
-        </div>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th *ngFor="let header of lookupHeaders">{{ header }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngFor="let row of lookup.rows()">
-                <td>{{ row.vid }}</td>
-                <td>
-                  <span
-                    [class.lookup-muted]="row.nameKind === 'missing'"
-                    [class.lookup-error-text]="row.nameKind === 'error'"
-                    >{{ row.name }}</span
-                  >
-                  <span class="lookup-tag" *ngIf="row.nameKind === 'nickname'">nickname</span>
-                </td>
-                <td [class.lookup-muted]="row.memberSince === '-'">{{ row.memberSince }}</td>
-                <td [class.lookup-muted]="row.listedSince === '-'">{{ row.listedSince }}</td>
-                <td [class.lookup-muted]="row.noSession || row.session === '-'">{{ row.session }}</td>
-                <td [class.lookup-muted]="row.when === '-'">{{ row.when }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <p class="status-box error" *ngIf="inputError()">{{ inputError() }}</p>
+        <p class="status-box" *ngIf="skipped().length">Skipped, not a VID: {{ skipped().join(', ') }}</p>
       </div>
     </section>
 
@@ -197,9 +155,22 @@
       </div>
     </div>
 
-    <div id="sessions-panel" role="tabpanel" [attr.aria-labelledby]="'tab-' + view()">
+    <div #panel id="sessions-panel" class="sessions-panel" role="tabpanel" [attr.aria-labelledby]="'tab-' + view()">
       @if (loadError()) {
         <div class="status-box error bookings-problem" role="alert">{{ loadError() }}</div>
+      }
+      @if (isLookup()) {
+        <p class="sessions-vids">
+          <span>Showing {{ vids().length }} {{ vids().length === 1 ? 'VID' : 'VIDs' }}: {{ vids().join(', ') }}</span>
+          <button
+            type="button"
+            class="universal-button universal-button--clear"
+            [disabled]="isLoading()"
+            (click)="clearVids(vidField)"
+          >
+            Clear VIDs
+          </button>
+        </p>
       }
       @if (list()) {
         <p class="sessions-summary" aria-live="polite">
@@ -207,13 +178,13 @@
         </p>
         <div class="table-wrap table-wrap--admin sessions-table" [attr.aria-busy]="isLoading()">
           <app-table-pagination [pager]="pager"></app-table-pagination>
-          <!-- A new table for each view, so the column widths of the other one are not kept. -->
-          @for (shown of [view()]; track shown) {
+          <!-- A new table for other columns, so the earlier column widths are not kept. -->
+          @for (shown of [headers().join()]; track shown) {
             <table>
               <thead>
                 <tr>
                   @for (header of headers(); track header) {
-                    <th [class.sessions-number]="$index > 8">{{ header }}</th>
+                    <th [class.sessions-number]="header === 'Sessions' || header === 'Duration'">{{ header }}</th>
                   }
                 </tr>
               </thead>
@@ -239,6 +210,10 @@
                       <td class="sessions-number">{{ row.sessions }}</td>
                     }
                     <td class="sessions-number">{{ row.duration }}</td>
+                    @if (isLookup()) {
+                      <td>{{ row.memberSince }}</td>
+                      <td>{{ row.listedSince }}</td>
+                    }
                   </tr>
                 } @empty {
                   <tr>

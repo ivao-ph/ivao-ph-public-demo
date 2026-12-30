@@ -25,67 +25,13 @@
   font-size: 0.9rem;
 }
 
-.lookup-results {
-  margin-top: 1.5rem;
-}
-
-.lookup-results__bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.lookup-results__count {
-  margin: 0 auto 0 0;
-  color: var(--c-slate-900);
-  font-weight: 700;
-}
-
-.lookup-results .table-wrap {
-  margin-top: 0.75rem;
-  padding: 0 0 1.25rem;
-}
-
-.lookup-results .table-wrap table {
-  min-width: 860px;
-}
-
-.lookup-muted {
-  color: var(--c-slate-500);
-}
-
-.lookup-error-text {
-  color: var(--c-danger);
-}
-
-.lookup-tag {
-  display: inline-block;
-  margin-left: 0.4rem;
-  padding: 0.05rem 0.5rem;
-  border-radius: 999px;
-  background: var(--c-badge-bg);
-  color: var(--c-badge-ink);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
 @media (max-width: 600px) {
   .lookup-form {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .lookup-results__count {
-    flex: 1 0 100%;
-  }
-
-  .lookup-results__bar .universal-button {
-    flex: 1;
-    padding-inline: 0.5rem;
-  }
 }
 
-/* Shown instead of results when the search needs a log-in with IVAO */
+/* When the search needs a log-in with IVAO */
 .lookup-login {
   display: flex;
   flex-wrap: wrap;
@@ -160,6 +106,25 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
+}
+
+/* The compact site header floats over the page, so the scroll to the table stops below it. */
+.sessions-panel {
+  scroll-margin-top: 5.5rem;
+}
+
+.sessions-vids {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 1rem 0.75rem 0;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--c-notice-line);
+  border-radius: 8px;
+  background: var(--c-notice-bg);
+  color: var(--c-notice-ink);
+  overflow-wrap: anywhere;
 }
 
 .sessions-summary {

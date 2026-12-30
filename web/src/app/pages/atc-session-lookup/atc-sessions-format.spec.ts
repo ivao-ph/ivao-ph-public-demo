@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { AtcLookupResult } from '../../shared/atc-lookup-format';
 import {
   AtcSession,
   matchesSearch,
   periodText,
   simplify,
   toGroups,
+  toRowsWithoutSession,
   toSessionExportRows,
   toSessionRow,
   totalText,
@@ -136,5 +138,34 @@ describe('ATC sessions table', () => {
       expect(values).toHaveLength(headers.length);
       expect(values.at(-1)).toBe('2 h');
     }
+  });
+
+  it('shows who was looked up, also without a session', () => {
+    const member = (vid: string, values: Partial<AtcLookupResult> = {}): AtcLookupResult => ({
+      vid,
+      status: 'ok',
+      name: 'SkyRider',
+      nameSource: 'nickname',
+      ivaoMemberSince: '2021-03-14T00:00:00.000Z',
+      listedSince: null,
+      ...values,
+    });
+    const sessions = [session(1, '2026-12-29T05:00:00.000Z', '2026-12-29T07:00:00.000Z', { name: null })];
+    const members = [member('100561'), member('7', { status: 'not-found', name: null }), member('8')];
+
+    const row = toSessionRow(toGroups(sessions, UPDATED)[0], false, members[0]);
+    expect(row).toMatchObject({ controller: 'SkyRider (nickname)', memberSince: '14 Mar 2021', listedSince: '-' });
+
+    const without = toRowsWithoutSession(members, sessions, '');
+    expect(without.map(({ vid, status, zulu }) => [vid, status, zulu])).toEqual([
+      ['7', 'None', 'No IVAO account'],
+      ['8', 'None', 'No ATC session'],
+    ]);
+    expect(new Set([row, ...without].map(({ id }) => id)).size).toBe(3);
+    expect(toRowsWithoutSession(members, sessions, 'skyrider')).toHaveLength(1);
+    expect(periodText(null, null, true)).toBe('Past 12 months');
+    const [headers, values] = toSessionExportRows([row], true, true);
+    expect(values).toHaveLength(headers.length);
+    expect(values.slice(-2)).toEqual(['14 Mar 2021', '-']);
   });
 });

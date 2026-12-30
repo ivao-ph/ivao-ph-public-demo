@@ -82,7 +82,7 @@ const ATC_LOOKUP_FILE = 'demo/atc-lookup.json';
  */
 const ATC_LOOKUP_WORKER_URL: string = 'https://ivao-ph-demo-lookup.demo-lookup-worker.workers.dev';
 /** How many VIDs the Worker takes per call. */
-const LOOKUP_BATCH_SIZE = 20;
+const LOOKUP_BATCH_SIZE = 10;
 const EMPTY_INTEGRATIONS = {
   discord_webhook_url: '',
   facebook_page_id: '',
@@ -713,56 +713,6 @@ function pickFlightPlan(plans: unknown, lookup: string): unknown {
   return plans[sum % plans.length];
 }
 
-/** A dummy record of the lookup: the session time counts back from now, so it never goes stale. */
-interface DemoLookup extends Omit<AtcLookupResult, 'status' | 'lastAtcSession'> {
-  lastAtcSession: { callsign: string; hours_ago: number; duration_minutes: number | null } | null;
-}
-
-const NO_LOOKUP_DETAILS = { name: null, nameSource: null, ivaoMemberSince: null, listedSince: null } as const;
-const NO_FEED: Whazzup = { updatedAt: '', atcs: [], pilots: [] };
-/** Shown in the "Last ATC session" column; without a start time the "Date and time" column shows "-". */
-const NOT_ONLINE_SESSION = { callsign: 'Not online now', startedAt: '', endedAt: null } as const;
-
-/**
- * The lookup answer for the typed VIDs. A controller who is online now gets the live session from the IVAO feed. The
- * feed has no names, member dates or past sessions (IVAO only gives those with a secret key), so nothing is made up
- * for a real person: any other 6-digit VID (IVAO's length) is "Not online now". Only the VIDs of the dummy records get
- * sample data, and anything else has "no IVAO account".
- */
-function buildAtcLookup(snapshot: unknown, feed: Whazzup, vids: readonly string[]): { rows: AtcLookupResult[] } {
-  if (!Array.isArray(snapshot) || snapshot.length === 0) {
-    throw new Error('Unexpected lookup file');
-  }
-  const records = snapshot as DemoLookup[];
-  const now = Date.now();
-  const rows = vids.map((vid): AtcLookupResult => {
-    const online = feed.atcs.find((atc) => String(atc.userId ?? '') === vid);
-    if (online && typeof online.callsign === 'string' && typeof online.createdAt === 'string') {
-      const lastAtcSession = { callsign: online.callsign, startedAt: online.createdAt, endedAt: null };
-      return { vid, status: 'ok', ...NO_LOOKUP_DETAILS, lastAtcSession };
-    }
-    const record = records.find((item) => item.vid === vid);
-    if (!record) {
-      return /^\d{6}$/.test(vid)
-        ? { vid, status: 'ok', ...NO_LOOKUP_DETAILS, lastAtcSession: NOT_ONLINE_SESSION }
-        : { vid, status: 'not-found', ...NO_LOOKUP_DETAILS, lastAtcSession: null };
-    }
-    const session = record.lastAtcSession;
-    const start = session ? now - session.hours_ago * 3600 * 1000 : 0;
-    return {
-      ...record,
-      status: 'ok',
-      lastAtcSession: session && {
-        callsign: session.callsign,
-        startedAt: new Date(start).toISOString(),
-        endedAt:
-          session.duration_minutes === null ? null : new Date(start + session.duration_minutes * 60000).toISOString(),
-      },
-    };
-  });
-  return { rows };
-}
-
 /** The profile photo uploaded in the demo, kept in this browser only (the round picture, as a data URL). */
 const DEMO_PHOTO_KEY = 'ivao_demo_profile_photo';
 
@@ -1166,30 +1116,44 @@ export const demoDataInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   if (req.method === 'POST' && path === '/atc-lookup') {
-    const vids = (req.body as { vids?: string[] } | null)?.vids ?? [];
-    const get = (url: string) =>
-      next(req.clone({ method: 'GET', url, body: null, headers: new HttpHeaders() })).pipe(
+    const { vids, ...dates } = req.body as { vids: string[]; from_date?: string; to_date?: string };
+    if (ATC_LOOKUP_WORKER_URL === '') {
+      return next(req.clone({ method: 'GET', url: ATC_LOOKUP_FILE, body: null, headers: new HttpHeaders() })).pipe(
         filter((event): event is HttpResponse<unknown> => event instanceof HttpResponse),
-      );
-    if (ATC_LOOKUP_WORKER_URL !== '') {
-      const batches = Array.from({ length: Math.ceil(vids.length / LOOKUP_BATCH_SIZE) }, (_, i) =>
-        next(
-          req.clone({
-            url: ATC_LOOKUP_WORKER_URL,
-            body: { vids: vids.slice(i * LOOKUP_BATCH_SIZE, (i + 1) * LOOKUP_BATCH_SIZE) },
-            headers: workerHeaders(),
-          }),
-        ).pipe(
-          filter((event): event is HttpResponse<unknown> => event instanceof HttpResponse),
-          map((event) => (event.body as { rows: AtcLookupResult[] }).rows),
-        ),
-      );
-      return forkJoin(batches).pipe(
-        map((answers) => new HttpResponse({ status: 200, body: { rows: answers.flat() } })),
+        map((event) => {
+          const records = event.body as Omit<AtcLookupResult, 'status'>[];
+          const list = sampleSessions(dates.from_date ?? null, dates.to_date ?? null);
+          const members = vids.map((vid): AtcLookupResult => {
+            const record = records.find((item) => item.vid === vid);
+            return record
+              ? { ...record, status: 'ok' }
+              : { vid, status: 'not-found', name: null, nameSource: null, ivaoMemberSince: null, listedSince: null };
+          });
+          const sessions = list.sessions.filter(({ vid }) => vids.includes(vid));
+          return new HttpResponse({ status: 200, body: { ...list, sessions, members } });
+        }),
       );
     }
-    return forkJoin([get(ATC_LOOKUP_FILE), loadFeed(() => get(IVAO_WHAZZUP_API))]).pipe(
-      map(([samples, feed]) => new HttpResponse({ status: 200, body: buildAtcLookup(samples.body, feed, vids) })),
+    const batches = Array.from({ length: Math.ceil(vids.length / LOOKUP_BATCH_SIZE) }, (_, i) =>
+      next(
+        req.clone({
+          url: `${ATC_LOOKUP_WORKER_URL}/atc-sessions`,
+          body: { ...dates, vids: vids.slice(i * LOOKUP_BATCH_SIZE, (i + 1) * LOOKUP_BATCH_SIZE) },
+          headers: workerHeaders(),
+        }),
+      ).pipe(
+        filter((event): event is HttpResponse<unknown> => event instanceof HttpResponse),
+        map((event) => event.body as { sessions: { started_at: string }[]; members: AtcLookupResult[] }),
+      ),
+    );
+    return forkJoin(batches).pipe(
+      map((answers) => {
+        const sessions = answers
+          .flatMap((answer) => answer.sessions)
+          .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at));
+        const members = answers.flatMap((answer) => answer.members);
+        return new HttpResponse({ status: 200, body: { ...answers[0], sessions, members } });
+      }),
     );
   }
 
