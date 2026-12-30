@@ -6,7 +6,7 @@ import { dataManagementAccessGuard } from './guards/data-management-access.guard
 import { CHARTS_PAGE_ENABLED } from './shared/public-charts';
 
 // Public pages (no sign-in): home, members, pilots-lounge, atc-lounge, documents, airports (and its old address, charts), sceneries, live-traffic, contacts, privacy-policy, upload-file (opened from a QR code), login, login/ivao (IVAO's log-in page comes back here), forgot-password, set-password.
-// Signed-in pages: profile-settings and atc-session-lookup (any user), data-management (+ its pages, by access code) and the admin pages (admins).
+// Signed-in pages: profile-settings (any user), data-management (+ its pages, by access code; atc-session-lookup is one of them) and the admin pages (admins).
 // Keep the public list in sync with AdminAuthService.isPublicRoute.
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'home' },
@@ -84,6 +84,7 @@ export const routes: Routes = [
     path: 'atc-session-lookup',
     loadComponent: () =>
       import('./pages/atc-session-lookup/atc-session-lookup').then((m) => m.AtcSessionLookupComponent),
+    data: { manageCode: 'ATC_SESSIONS' },
   },
 
   {

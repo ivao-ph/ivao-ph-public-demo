@@ -15,6 +15,8 @@ import {
   nextPosts,
   phtClock,
   phtDateTime,
+  readClockChoice,
+  saveClockChoice,
   timeLabel,
   toBookingRow,
   zuluOf,
@@ -25,16 +27,6 @@ const ATC_BOOKINGS_API = `${environment.apiUrl.replace(/\/$/, '')}/data-manageme
 const MAX_SEND_TIMES = 6;
 const NEXT_POSTS_SHOWN = 3;
 const DEFAULT_DAYS = 7;
-/** Remembers the clock choice in this browser. */
-const CLOCK_KEY = 'ivao_atc_bookings_clock_v1';
-
-function readClockChoice(): boolean {
-  try {
-    return localStorage.getItem(CLOCK_KEY) === '12h';
-  } catch {
-    return false;
-  }
-}
 
 type BookingRange = 'upcoming' | 'past';
 
@@ -93,7 +85,7 @@ interface AutoSendResponse extends AutoSendSettings {
   standalone: true,
   imports: [PlaceholderBannerDataManagementComponent, PopupMessageComponent],
   templateUrl: './atc-bookings-manage.html',
-  styleUrl: './atc-bookings-manage.css',
+  styleUrls: ['../../../styles/data-manage/styles-atc-tables.css', './atc-bookings-manage.css'],
 })
 export class AtcBookingsManageComponent implements OnInit {
   private readonly http = inject(HttpClient);
@@ -268,11 +260,7 @@ export class AtcBookingsManageComponent implements OnInit {
 
   setClock(is12h: boolean): void {
     this.is12h.set(is12h);
-    try {
-      localStorage.setItem(CLOCK_KEY, is12h ? '12h' : '24h');
-    } catch {
-      // Not remembered, then.
-    }
+    saveClockChoice(is12h);
   }
 
   timeText(time: string): string {

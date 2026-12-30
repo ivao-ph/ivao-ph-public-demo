@@ -1,100 +1,271 @@
-<section class="home-shell">
+<section class="page-shell data-manage-page data-manage-page--full">
   <div class="form-shell">
-    <app-placeholder-banner
-      title="ATC Session Lookup"
-      [showBackLink]="true"
-      backLinkRoute="/home"
-    ></app-placeholder-banner>
+    <app-placeholder-banner-data-management> </app-placeholder-banner-data-management>
 
-    <app-popup-message type="error" [message]="lookup.error()" (closed)="lookup.error.set('')" />
-
-    <form class="universal-form lookup-form" novalidate (submit)="$event.preventDefault(); lookup.search(vids.value)">
-      <label class="uf-field lookup-field">
-        <span>VIDs</span>
-        <textarea
-          #vids
-          id="vids"
-          placeholder=" "
-          maxlength="5000"
-          autocomplete="off"
-          spellcheck="false"
-          data-lpignore="true"
-          data-1p-ignore="true"
-          (keydown.enter)="onEnter($event, vids.value)"
-        ></textarea>
-      </label>
-      <button
-        type="submit"
-        class="universal-button universal-button--primary universal-submit-btn lookup-form__button"
-        [disabled]="lookup.loading()"
-      >
-        {{ lookup.loading() ? 'Searching...' : 'Search' }}
-      </button>
-    </form>
-    <p class="lookup-hint">
-      Paste a column from Excel, or separate VIDs with commas, spaces or new lines. Up to {{ maxVids }} per search.
-      Enter searches; Shift+Enter adds a line.
-    </p>
-    <p class="lookup-hint">
-      <strong>Public demo:</strong> controllers who are online now are shown live from IVAO. Names, member dates and
-      past sessions are only on the full site. To see sample data, search 100100, 100211 or 200447.
-    </p>
-
-    <div aria-live="polite">
-      <div class="lookup-login" *ngIf="lookup.ivaoLoginRequired()">
-        <p>Log in with IVAO to use this lookup. It asks IVAO in your name.</p>
+    <div class="dashboard-header manage-toolbar">
+      <p>{{ page?.entry?.description }}</p>
+      <div class="manage-toolbar-actions">
         <button
           type="button"
-          class="universal-button universal-button--primary"
-          [disabled]="lookup.loading()"
-          (click)="lookup.logInWithIvao()"
+          class="universal-button universal-button--primary lookup-toggle"
+          aria-controls="vid-lookup"
+          [attr.aria-expanded]="lookupOpen()"
+          (click)="toggleLookup(vids)"
         >
-          Log in with IVAO
+          {{ lookupOpen() ? 'Close VID Lookup' : 'VID Lookup' }}
         </button>
       </div>
-      <p class="status-box error" *ngIf="lookup.inputError()">{{ lookup.inputError() }}</p>
-      <p class="status-box" *ngIf="lookup.skipped().length">Skipped, not a VID: {{ lookup.skipped().join(', ') }}</p>
     </div>
 
-    <div class="lookup-results" *ngIf="lookup.rows().length">
-      <div class="lookup-results__bar">
-        <p class="lookup-results__count">
-          {{ lookup.rows().length }} {{ lookup.rows().length === 1 ? 'VID' : 'VIDs' }}
-        </p>
-        <button type="button" class="universal-button universal-button--template" (click)="exportExcel()">
+    <app-popup-message type="error" [message]="lookup.error()" (closed)="lookup.error.set('')" />
+    <app-popup-message type="error" [message]="error()" (closed)="error.set('')" />
+
+    <section id="vid-lookup" class="lookup-panel" aria-label="VID Lookup" [hidden]="!lookupOpen()">
+      <form class="universal-form lookup-form" novalidate (submit)="$event.preventDefault(); lookup.search(vids.value)">
+        <label class="uf-field lookup-field">
+          <span>VIDs</span>
+          <textarea
+            #vids
+            id="vids"
+            placeholder=" "
+            maxlength="5000"
+            autocomplete="off"
+            spellcheck="false"
+            data-lpignore="true"
+            data-1p-ignore="true"
+            (keydown.enter)="onEnter($event, vids.value)"
+          ></textarea>
+        </label>
+        <button
+          type="submit"
+          class="universal-button universal-button--primary universal-submit-btn lookup-form__button"
+          [disabled]="lookup.loading()"
+        >
+          {{ lookup.loading() ? 'Searching...' : 'Search' }}
+        </button>
+      </form>
+      <p class="lookup-hint">
+        Paste a column from Excel, or separate VIDs with commas, spaces or new lines. Up to {{ maxVids }} per search.
+        Enter searches; Shift+Enter adds a line.
+      </p>
+      <p class="lookup-hint">
+        <strong>Public demo:</strong> the ATC sessions come from IVAO. Names and the Members list are only on the full site. To
+        see sample data, search 100100, 100211 or 200447.
+      </p>
+
+      <div aria-live="polite">
+        <div class="lookup-login" *ngIf="lookup.ivaoLoginRequired()">
+          <p>Log in with IVAO to use this lookup. It asks IVAO in your name.</p>
+          <button
+            type="button"
+            class="universal-button universal-button--primary"
+            [disabled]="lookup.loading()"
+            (click)="lookup.logInWithIvao()"
+          >
+            Log in with IVAO
+          </button>
+        </div>
+        <p class="status-box error" *ngIf="lookup.inputError()">{{ lookup.inputError() }}</p>
+        <p class="status-box" *ngIf="lookup.skipped().length">Skipped, not a VID: {{ lookup.skipped().join(', ') }}</p>
+      </div>
+
+      <div class="lookup-results" *ngIf="lookup.rows().length">
+        <div class="lookup-results__bar">
+          <p class="lookup-results__count">
+            {{ lookup.rows().length }} {{ lookup.rows().length === 1 ? 'VID' : 'VIDs' }}
+          </p>
+          <button type="button" class="universal-button universal-button--template" (click)="exportLookup('xlsx')">
+            Export to Excel
+          </button>
+          <button type="button" class="universal-button universal-button--edit" (click)="exportLookup('csv')">
+            Export to CSV
+          </button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th *ngFor="let header of lookupHeaders">{{ header }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let row of lookup.rows()">
+                <td>{{ row.vid }}</td>
+                <td>
+                  <span
+                    [class.lookup-muted]="row.nameKind === 'missing'"
+                    [class.lookup-error-text]="row.nameKind === 'error'"
+                    >{{ row.name }}</span
+                  >
+                  <span class="lookup-tag" *ngIf="row.nameKind === 'nickname'">nickname</span>
+                </td>
+                <td [class.lookup-muted]="row.memberSince === '-'">{{ row.memberSince }}</td>
+                <td [class.lookup-muted]="row.listedSince === '-'">{{ row.listedSince }}</td>
+                <td [class.lookup-muted]="row.noSession || row.session === '-'">{{ row.session }}</td>
+                <td [class.lookup-muted]="row.when === '-'">{{ row.when }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <div class="sessions-filter-row">
+      <form class="sessions-filter" aria-label="Date filter" (submit)="$event.preventDefault(); searchDates()">
+        <b>Date Filter</b>
+        <label>
+          From:
+          <input type="date" [value]="fromDate()" (input)="fromDate.set($any($event.target).value || '')" />
+        </label>
+        <label>
+          To:
+          <input type="date" [value]="toDate()" (input)="toDate.set($any($event.target).value || '')" />
+        </label>
+        <button
+          type="submit"
+          class="universal-button universal-button--primary sessions-filter__search"
+          [disabled]="isLoading()"
+        >
+          {{ isLoading() ? 'Loading...' : 'Search' }}
+        </button>
+        <button
+          type="button"
+          class="universal-button universal-button--clear"
+          [disabled]="!hasFilter()"
+          (click)="clearFilter()"
+        >
+          Clear Filter
+        </button>
+      </form>
+
+      <div class="sessions-actions">
+        <button
+          type="button"
+          class="universal-button universal-button--template"
+          [disabled]="!rows().length"
+          (click)="exportSessions('xlsx')"
+        >
           Export to Excel
         </button>
-        <button type="button" class="universal-button universal-button--edit" (click)="exportCsv()">
+        <button
+          type="button"
+          class="universal-button universal-button--edit"
+          [disabled]="!rows().length"
+          (click)="exportSessions('csv')"
+        >
           Export to CSV
         </button>
       </div>
+    </div>
 
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th *ngFor="let header of headers">{{ header }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let row of lookup.rows()">
-              <td>{{ row.vid }}</td>
-              <td>
-                <span
-                  [class.lookup-muted]="row.nameKind === 'missing'"
-                  [class.lookup-error-text]="row.nameKind === 'error'"
-                  >{{ row.name }}</span
-                >
-                <span class="lookup-tag" *ngIf="row.nameKind === 'nickname'">nickname</span>
-              </td>
-              <td [class.lookup-muted]="row.memberSince === '-'">{{ row.memberSince }}</td>
-              <td [class.lookup-muted]="row.listedSince === '-'">{{ row.listedSince }}</td>
-              <td [class.lookup-muted]="row.noSession || row.session === '-'">{{ row.session }}</td>
-              <td [class.lookup-muted]="row.when === '-'">{{ row.when }}</td>
-            </tr>
-          </tbody>
-        </table>
+    <div class="bookings-bar">
+      <div class="bookings-tabs" role="tablist" aria-label="ATC sessions" (keydown)="onTabKey($event)">
+        @for (tab of views; track tab.id) {
+          <button
+            type="button"
+            role="tab"
+            aria-controls="sessions-panel"
+            [id]="'tab-' + tab.id"
+            [attr.aria-selected]="view() === tab.id"
+            [tabindex]="view() === tab.id ? 0 : -1"
+            (click)="view.set(tab.id)"
+          >
+            {{ tab.label }}
+          </button>
+        }
       </div>
+
+      <div class="bookings-tools">
+        <input
+          type="search"
+          class="bookings-search"
+          placeholder="Search position, name or VID"
+          aria-label="Search the sessions"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+        <div class="bookings-clock" role="group" aria-label="Clock of the Philippine times">
+          <button type="button" [attr.aria-pressed]="!is12h()" (click)="setClock(false)">24h</button>
+          <button type="button" [attr.aria-pressed]="is12h()" (click)="setClock(true)">12h</button>
+        </div>
+        <span class="bookings-updated">{{ updatedAt() }}</span>
+        <button
+          type="button"
+          class="universal-button universal-button--edit bookings-refresh"
+          [disabled]="isLoading()"
+          (click)="refresh()"
+        >
+          {{ isLoading() ? 'Loading...' : 'Refresh' }}
+        </button>
+      </div>
+    </div>
+
+    <div id="sessions-panel" role="tabpanel" [attr.aria-labelledby]="'tab-' + view()">
+      @if (loadError()) {
+        <div class="status-box error bookings-problem" role="alert">{{ loadError() }}</div>
+      }
+      @if (list()) {
+        <p class="sessions-summary" aria-live="polite">
+          <b>{{ period() }}:</b> {{ total() }}
+        </p>
+        <div class="table-wrap table-wrap--admin sessions-table" [attr.aria-busy]="isLoading()">
+          <app-table-pagination [pager]="pager"></app-table-pagination>
+          <!-- A new table for each view, so the column widths of the other one are not kept. -->
+          @for (shown of [view()]; track shown) {
+            <table>
+              <thead>
+                <tr>
+                  @for (header of headers(); track header) {
+                    <th [class.sessions-number]="$index > 8">{{ header }}</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of pager.slice(rows()); track row.id) {
+                  <tr>
+                    <td>
+                      <span class="bookings-tag" [class.bookings-tag--now]="row.status === 'Online'">{{
+                        row.status
+                      }}</span>
+                    </td>
+                    <td>
+                      <b>{{ row.position }}</b>
+                    </td>
+                    <td>{{ row.frequency }}</td>
+                    <td>{{ row.controller }}</td>
+                    <td>{{ row.vid }}</td>
+                    <td>{{ row.rating }}</td>
+                    <td>{{ row.division }}</td>
+                    <td>{{ row.zulu }}</td>
+                    <td>{{ row.pht }}</td>
+                    @if (isSimplified()) {
+                      <td class="sessions-number">{{ row.sessions }}</td>
+                    }
+                    <td class="sessions-number">{{ row.duration }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td [attr.colspan]="headers().length">
+                      {{ search().trim() ? 'No sessions match your search.' : 'No ATC sessions in these days.' }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+          <app-table-pagination [pager]="pager"></app-table-pagination>
+        </div>
+      } @else if (isLoading()) {
+        <div
+          class="route-loading-overlay route-loading-overlay--inline"
+          role="status"
+          aria-live="polite"
+          aria-label="Loading ATC sessions"
+        >
+          <div class="route-loading-spinner"></div>
+        </div>
+      }
     </div>
   </div>
 </section>

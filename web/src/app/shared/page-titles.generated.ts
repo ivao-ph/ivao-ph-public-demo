@@ -32,6 +32,13 @@ export const DATA_MANAGE_PAGE_TITLES: Readonly<Record<string, PageTitleEntry>> =
       'See the ATC bookings of the Philippines on the IVAO schedule (coming and past 30 days), and post the coming ones to Discord.',
     tabTitle: 'IVAO Philippines - ATC Bookings',
   },
+  ATC_SESSIONS: {
+    title: 'ATC Session Lookup',
+    subtitle: '',
+    description:
+      'See every online session at the ATC positions of the Philippines, now and in the past, booked or not, and look up the last ATC session of a VID.',
+    tabTitle: 'IVAO Philippines - ATC Session Lookup',
+  },
   CHARTS: {
     title: 'Charts',
     subtitle: '',

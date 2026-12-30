@@ -103,3 +103,104 @@
 .lookup-login p {
   margin: 0;
 }
+
+/* The VID lookup, opened with its button, and the sessions table */
+.lookup-panel {
+  margin: 1.25rem 0.75rem 0;
+  padding: 1.25rem;
+  border: 1px solid var(--c-line-soft);
+  border-radius: 12px;
+  background: var(--c-tint-1);
+}
+
+.sessions-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin: 1.5rem 0.75rem 0;
+}
+
+.sessions-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--c-slate-200);
+  border-radius: 12px;
+  background: var(--c-slate-50);
+}
+
+.sessions-filter b {
+  color: var(--c-slate-900);
+  font-size: 0.95rem;
+}
+
+.sessions-filter label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--c-slate-700);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.sessions-filter input {
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--c-slate-300);
+  border-radius: 8px;
+  background: var(--c-surface);
+  color: var(--c-slate-900);
+  font: inherit;
+}
+
+.sessions-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.sessions-summary {
+  margin: 1rem 0.75rem 0;
+  color: var(--c-slate-700);
+}
+
+@media (max-width: 700px) {
+  .sessions-filter,
+  .sessions-actions {
+    width: 100%;
+  }
+
+  .sessions-filter label {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+  .sessions-filter .universal-button,
+  .sessions-actions .universal-button {
+    flex: 1;
+    width: auto;
+    padding-inline: 0.5rem;
+  }
+}
+
+/* Wide enough for both of its texts. */
+.lookup-toggle {
+  min-width: 12rem;
+}
+
+.sessions-filter__search {
+  min-width: 7rem;
+}
+
+.sessions-table .sessions-number {
+  text-align: right;
+}
+
+/* A little narrower than usual, so the 11 columns of the simplified view fit. */
+.sessions-table th,
+.sessions-table td {
+  padding-inline: 0.55rem;
+}

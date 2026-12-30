@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  AtcSession,
+  matchesSearch,
+  periodText,
+  simplify,
+  toGroups,
+  toSessionExportRows,
+  toSessionRow,
+  totalText,
+} from './atc-sessions-format';
+
+const UPDATED = '2026-12-30T07:00:00.000Z';
+
+function session(id: number, startedAt: string, endedAt: string | null, values: Partial<AtcSession> = {}): AtcSession {
+  return {
+    id,
+    position: 'RPLL_TWR',
+    frequency: 118.1,
+    name: 'Ana Lim',
+    vid: '100561',
+    rating: 'AS3',
+    division: 'XE',
+    started_at: startedAt,
+    ended_at: endedAt,
+    ...values,
+  };
+}
+
+const rowsOf = (sessions: AtcSession[], is12h = false) =>
+  toGroups(sessions, UPDATED).map((group) => toSessionRow(group, is12h));
+
+describe('ATC sessions table', () => {
+  it('shows a session in Zulu and in Philippine Time, on a 24-hour and a 12-hour clock', () => {
+    const ended = [session(1, '2026-12-29T15:32:00.000Z', '2026-12-29T17:30:00.000Z')];
+    expect(rowsOf(ended)[0]).toMatchObject({
+      status: 'Ended',
+      frequency: '118.100',
+      zulu: '29 Dec 2026, 1532Z - 1730Z',
+      pht: '29 Dec 2026, 23:32 - 01:30 (+1)',
+      duration: '1 h 58 min',
+    });
+    expect(rowsOf(ended, true)[0]).toMatchObject({
+      zulu: '29 Dec 2026, 1532Z - 1730Z',
+      pht: '29 Dec 2026, 11:32 PM - 1:30 AM (+1)',
+    });
+  });
+
+  it('counts an open session until the list was read, and shows a very short one', () => {
+    const [open, short] = rowsOf([
+      session(1, '2026-12-30T05:45:00.000Z', null, { name: null, frequency: null }),
+      session(2, '2026-12-30T05:00:00.000Z', '2026-12-30T05:00:09.000Z'),
+    ]);
+    expect(open).toMatchObject({
+      status: 'Online',
+      controller: '-',
+      frequency: '-',
+      pht: '30 Dec 2026, 13:45 - now',
+      duration: '1 h 15 min',
+    });
+    expect(short.duration).toBe('Under 1 min');
+  });
+
+  it('joins the same VID at the same position on the same Philippine day', () => {
+    const groups = toGroups(
+      [
+        // 00:30 on 30 December in the Philippines, although it is still the 29th in Zulu time.
+        session(5, '2026-12-29T16:30:00.000Z', '2026-12-29T17:00:00.000Z'),
+        session(4, '2026-12-29T10:00:00.000Z', '2026-12-29T11:30:00.000Z'),
+        session(3, '2026-12-29T09:00:00.000Z', '2026-12-29T09:20:00.000Z', { position: 'RPLL_GND' }),
+        session(2, '2026-12-29T08:30:00.000Z', '2026-12-29T09:00:00.000Z', { vid: '100562' }),
+        session(1, '2026-12-29T08:00:00.000Z', '2026-12-29T08:45:00.000Z'),
+      ],
+      UPDATED,
+    );
+    const simplified = simplify(groups);
+    expect(simplified.map(({ id, count }) => [id, count])).toEqual([
+      [5, 1],
+      [4, 2],
+      [3, 1],
+      [2, 1],
+    ]);
+    expect(toSessionRow(simplified[1], false)).toMatchObject({
+      pht: '29 Dec 2026, 16:00 - 19:30',
+      sessions: '2',
+      duration: '2 h 15 min',
+    });
+    // The total is the same in both views.
+    expect(totalText(simplified)).toBe('5 sessions, 3 h 35 min in total, 2 controllers');
+    expect(totalText(groups)).toBe(totalText(simplified));
+  });
+
+  it('is online when one of the joined sessions is, and ends with the last one to end', () => {
+    const [online] = simplify(
+      toGroups(
+        [
+          session(2, '2026-12-30T06:00:00.000Z', null),
+          session(1, '2026-12-30T05:00:00.000Z', '2026-12-30T05:30:00.000Z'),
+        ],
+        UPDATED,
+      ),
+    );
+    expect(online).toMatchObject({ ended_at: null, started_at: '2026-12-30T05:00:00.000Z', milliseconds: 90 * 60_000 });
+
+    const [overlap] = simplify(
+      toGroups(
+        [
+          session(2, '2026-12-29T06:00:00.000Z', '2026-12-29T06:10:00.000Z'),
+          session(1, '2026-12-29T05:00:00.000Z', '2026-12-29T07:00:00.000Z'),
+        ],
+        UPDATED,
+      ),
+    );
+    expect(overlap.ended_at).toBe('2026-12-29T07:00:00.000Z');
+  });
+
+  it('searches by position, name and VID', () => {
+    const ana = session(1, UPDATED, null);
+    expect(matchesSearch(ana, 'twr ana')).toBe(true);
+    expect(matchesSearch(ana, '100561')).toBe(true);
+    expect(matchesSearch(ana, 'gnd')).toBe(false);
+    expect(matchesSearch(session(2, UPDATED, null, { name: null }), 'null')).toBe(false);
+  });
+
+  it('names the period and exports what the table shows', () => {
+    expect(periodText(null, null)).toBe('Past 30 days');
+    expect(periodText('2026-12-01', '2026-12-05')).toBe('1 Dec 2026 to 5 Dec 2026');
+    expect(periodText('2026-12-01', '2026-12-01')).toBe('1 Dec 2026');
+    expect(periodText('2026-12-01', null)).toBe('From 1 Dec 2026');
+    expect(periodText(null, '2026-12-05')).toBe('Until 5 Dec 2026');
+
+    const rows = rowsOf([session(1, '2026-12-29T05:00:00.000Z', '2026-12-29T07:00:00.000Z')]);
+    for (const isSimplified of [true, false]) {
+      const [headers, values] = toSessionExportRows(rows, isSimplified);
+      expect(values).toHaveLength(headers.length);
+      expect(values.at(-1)).toBe('2 h');
+    }
+  });
+});

@@ -24,6 +24,8 @@ import { AirportPosition, PHILIPPINE_AIRPORTS } from './demo-airport-positions';
  *  - `/atc-lookup` (ATC Session Lookup, open to guests in the demo): the live session of a controller who is online
  *    now, from the same IVAO feed as below. Names, member dates and past sessions need a secret IVAO key, so only the
  *    dummy VIDs of `public/demo/atc-lookup.json` have them.
+ *  - `/atc-lookup/sessions` (the table of ATC Session Lookup, also open to guests): the Cloudflare Worker of the demo reads
+ *    the real sessions from IVAO. While it is not connected the page shows made-up sessions.
  *  - `/data-management/atc-bookings...` (ATC Bookings, for anyone who presses Log In): the Cloudflare Worker of the demo
  *    reads the real bookings and posts to Discord. Until it is deployed the page shows made-up bookings and cannot send.
  *  - `/manage-integrations`: empty settings (an admin page, which the demo user cannot open).
@@ -783,13 +785,16 @@ function dataUrlToBlob(dataUrl: string): Blob {
 
 /**
  * Demo account (so Profile Settings can be opened): there is no backend, so pressing Log In with any VID
- * logs in as a dummy non-admin user with the ATC Bookings access (IVAO's log-in page is skipped), and the profile page saves into the session that is kept in this
+ * logs in as a dummy non-admin user with the ATC Bookings and ATC Session Lookup access (IVAO's log-in page is skipped), and the profile page saves into the session that is kept in this
  * browser's localStorage. Nothing is sent anywhere.
  */
 const DEMO_SESSION_HOURS = 12;
 const DEMO_VID = '100211';
 const DEMO_THEMES: readonly string[] = ['light', 'dark', 'system'];
 const DEMO_NAME_FIELDS = ['nickname', 'first_name', 'middle_name', 'last_name', 'suffix'] as const;
+
+/** The data management pages of the demo that work without a backend. */
+const DEMO_DATA_CODES = ['ATC_BOOKINGS', 'ATC_SESSIONS'];
 
 function demoUser(loginVid: string): Record<string, unknown> {
   return {
@@ -801,7 +806,7 @@ function demoUser(loginVid: string): Record<string, unknown> {
     suffix: null,
     is_admin: false,
     manage_all_data: false,
-    manage_data_codes: ['ATC_BOOKINGS'],
+    manage_data_codes: DEMO_DATA_CODES,
     is_event_approver: false,
     can_edit_events_on_approval: false,
     ui_theme: 'light',
@@ -999,6 +1004,40 @@ function sampleBookingsResponse(method: string, action: string, params: URLSearc
   return ok({ bookings, updated_at: new Date().toISOString(), failed_days: [] });
 }
 
+/** Position, frequency, controller, VID, rating, hours ago, length in hours (null: still online). */
+const SAMPLE_SESSIONS = [
+  ['RPHI_CTR', 119.3, 'Juan Santos', '100100', 'ACC', 1.5, null],
+  ['RPLL_TWR', 118.1, 'Ana Bautista', '100211', 'AS3', 26, 2.25],
+  ['RPLL_TWR', 118.1, 'Ana Bautista', '100211', 'AS3', 29, 1.5],
+  ['RPVM_TWR', 118.1, 'Carlo Mendoza', '100322', 'ADC', 74, 1.75],
+  ['RPLL_GND', 121.8, 'Paolo Navarro', '200410', 'AS2', 190, 1],
+  ['RPLL_DEL', 125.1, null, '200447', 'AS1', 505, 0.75],
+] as const;
+
+/** The table of ATC Session Lookup while the Worker is not connected; the dates are those of the Philippines. */
+function sampleSessions(fromDate: string | null, toDate: string | null) {
+  const hourMs = 60 * 60 * 1000;
+  const now = Date.now();
+  const sessions = SAMPLE_SESSIONS.map(([position, frequency, name, vid, rating, hoursAgo, hours], index) => {
+    const start = now - hoursAgo * hourMs;
+    return {
+      id: SAMPLE_SESSIONS.length - index,
+      position,
+      frequency,
+      name,
+      vid,
+      rating,
+      division: 'XE',
+      started_at: new Date(start).toISOString(),
+      ended_at: hours === null ? null : new Date(start + hours * hourMs).toISOString(),
+    };
+  }).filter(({ started_at: startedAt }) => {
+    const day = new Date(Date.parse(startedAt) + PHILIPPINE_OFFSET_MS).toISOString().slice(0, 10);
+    return (!fromDate || day >= fromDate) && (!toDate || day <= toDate);
+  });
+  return { sessions, updated_at: new Date(now).toISOString(), from_date: fromDate, to_date: toDate };
+}
+
 export const demoDataInterceptor: HttpInterceptorFn = (req, next) => {
   const apiBase = environment.apiUrl.replace(/\/$/, '');
   const path = req.url.startsWith(apiBase) ? req.url.slice(apiBase.length).split('?')[0] : null;
@@ -1026,6 +1065,17 @@ export const demoDataInterceptor: HttpInterceptorFn = (req, next) => {
   if (req.method === 'POST' && approvalAction !== null) {
     handledApprovals.add(Number(approvalAction[1]));
     return of(new HttpResponse({ status: 200, body: null }));
+  }
+
+  if (path === '/atc-lookup/sessions') {
+    return ATC_LOOKUP_WORKER_URL === ''
+      ? of(
+          new HttpResponse({
+            status: 200,
+            body: sampleSessions(req.params.get('from_date'), req.params.get('to_date')),
+          }),
+        )
+      : next(req.clone({ url: `${ATC_LOOKUP_WORKER_URL}/atc-sessions`, headers: new HttpHeaders() }));
   }
 
   if (req.method === 'POST' && path === '/atc-lookup') {

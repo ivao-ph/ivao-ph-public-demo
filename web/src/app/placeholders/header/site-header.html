@@ -167,12 +167,6 @@
               >Profile Settings</a
             >
             <a
-              routerLink="/atc-session-lookup"
-              routerLinkActive="site-dropdown__item--active"
-              class="site-dropdown__item"
-              >ATC Session Lookup</a
-            >
-            <a
               *ngFor="let shortcut of manageShortcuts"
               [routerLink]="shortcut.route"
               routerLinkActive="site-dropdown__item--active"
@@ -217,7 +211,6 @@
         </button>
         <div class="site-dropdown__menu site-dropdown__menu--right" *ngIf="userMenuOpen()">
           <a routerLink="/profile-settings" class="site-dropdown__item">Profile Settings</a>
-          <a routerLink="/atc-session-lookup" class="site-dropdown__item">ATC Session Lookup</a>
           <a *ngFor="let shortcut of manageShortcuts" [routerLink]="shortcut.route" class="site-dropdown__item">{{
             shortcut.title
           }}</a>

@@ -1,0 +1,151 @@
+/* The tabs, tools and tags of the ATC Bookings and ATC Session Lookup tables. Loaded by those two pages only. */
+.bookings-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin: 1.5rem 0.75rem 0;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.bookings-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: -1px;
+}
+
+.bookings-tabs button {
+  padding: 0.7rem 1rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--c-slate-600);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bookings-tabs button:hover,
+.bookings-tabs button[aria-selected='true'] {
+  color: var(--c-brand-ink);
+}
+
+.bookings-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--c-brand);
+}
+
+.bookings-tabs button:focus-visible {
+  outline: 2px solid var(--c-link);
+  outline-offset: -3px;
+}
+
+/* The same width for any count, also before it is known, so nothing moves when it arrives. */
+.bookings-count {
+  display: inline-block;
+  min-width: 2.2rem;
+  margin-left: 0.3rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--c-badge-bg);
+  color: var(--c-badge-ink);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.bookings-count--none {
+  visibility: hidden;
+}
+
+.bookings-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.6rem;
+}
+
+.bookings-search {
+  width: 16rem;
+  max-width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+  background: var(--c-surface);
+  color: var(--c-ink);
+  font: inherit;
+}
+
+.bookings-updated {
+  min-width: 10rem;
+  color: var(--c-slate-500);
+  font-size: 0.88rem;
+}
+
+.bookings-clock {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+}
+
+.bookings-clock button {
+  min-width: 3rem;
+  padding: 0.6rem 0.7rem;
+  border: 0;
+  background: var(--c-surface);
+  color: var(--c-slate-600);
+  font: inherit;
+  font-weight: 600;
+}
+
+.bookings-clock button[aria-pressed='true'] {
+  background: var(--c-brand);
+  color: #ffffff;
+}
+
+.bookings-clock button:focus-visible {
+  outline: 2px solid var(--c-link);
+  outline-offset: -3px;
+}
+
+.bookings-refresh {
+  min-width: 7rem;
+}
+
+.bookings-problem {
+  margin: 1rem 0.75rem 0;
+}
+
+.bookings-table {
+  margin-top: 1rem;
+}
+
+.bookings-tag {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: var(--c-slate-200);
+  color: var(--c-slate-700);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.bookings-tag--now,
+.bookings-on {
+  background: var(--c-success-tint);
+  color: var(--c-success-ink);
+}
+
+@media (max-width: 700px) {
+  .bookings-tabs,
+  .bookings-tools,
+  .bookings-search {
+    width: 100%;
+  }
+
+  .bookings-tabs button {
+    flex: 1;
+    padding-inline: 0.4rem;
+  }
+}

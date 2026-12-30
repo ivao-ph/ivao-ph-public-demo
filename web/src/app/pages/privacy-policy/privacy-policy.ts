@@ -46,9 +46,10 @@ import { PlaceholderBannerComponent } from '../../placeholders/banner/placeholde
             changed it, shown to the signed-in staff who manage or approve events.
           </li>
           <li>
-            <strong>ATC Session Lookup:</strong> signed-in users can look up a VID's name, IVAO join date, Members list
-            date and last ATC session, taken from IVAO and the Members list, and save the results as a file. The results
-            are not stored by this website.
+            <strong>ATC Session Lookup:</strong> staff with access see the online sessions at the Philippine ATC
+            positions from IVAO (position, times, and the name, VID, rating and division of the controller), can look up
+            a VID's name, IVAO join date, Members list date and last ATC session, and can save both as a file. None of
+            this is stored by this website.
           </li>
           <li>
             <strong>ATC bookings:</strong> staff with access see the ATC bookings of the Philippines from the IVAO

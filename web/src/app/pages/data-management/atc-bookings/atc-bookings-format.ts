@@ -43,19 +43,40 @@ const PHT_OFFSET_MS = 8 * 60 * MINUTE_MS;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+/** Remembers the clock choice in this browser, for ATC Bookings and ATC Session Lookup. */
+const CLOCK_KEY = 'ivao_atc_bookings_clock_v1';
+
+export function readClockChoice(): boolean {
+  try {
+    return localStorage.getItem(CLOCK_KEY) === '12h';
+  } catch {
+    return false;
+  }
+}
+
+export function saveClockChoice(is12h: boolean): void {
+  try {
+    localStorage.setItem(CLOCK_KEY, is12h ? '12h' : '24h');
+  } catch {
+    // Not remembered, then.
+  }
+}
+
 const two = (value: number): string => String(value).padStart(2, '0');
 
 /** A moment as the clock in the Philippines: read it with the getUTC... functions. */
-const inPhilippines = (moment: number): Date => new Date(moment + PHT_OFFSET_MS);
+export const inPhilippines = (moment: number): Date => new Date(moment + PHT_OFFSET_MS);
 const clock = (date: Date, separator = ':'): string =>
   `${two(date.getUTCHours())}${separator}${two(date.getUTCMinutes())}`;
+/** "1205Z" */
+export const zuluTime = (date: Date): string => `${clock(date, '')}Z`;
 /** "20:05", or "8:05 PM" on a 12-hour clock. Only for Philippine time: Zulu time is always 24-hour. */
-const phtTime = (date: Date, is12h: boolean): string => {
+export const phtTime = (date: Date, is12h: boolean): string => {
   const hours = date.getUTCHours();
   return is12h ? `${hours % 12 || 12}:${two(date.getUTCMinutes())} ${hours < 12 ? 'AM' : 'PM'}` : clock(date);
 };
 const shortDate = (date: Date): string => `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
-const fullDate = (date: Date): string => `${shortDate(date)} ${date.getUTCFullYear()}`;
+export const fullDate = (date: Date): string => `${shortDate(date)} ${date.getUTCFullYear()}`;
 
 /** "20:05" (or "8:05 PM") on the clock in the Philippines. */
 export function phtClock(moment: string, is12h = false): string {
@@ -69,7 +90,7 @@ export function phtDateTime(moment: string, is12h = false): string {
 }
 
 /** "3 h", "2 h 30 min" or "45 min" */
-function durationText(milliseconds: number): string {
+export function durationText(milliseconds: number): string {
   const minutes = Math.round(milliseconds / MINUTE_MS);
   const hours = Math.floor(minutes / 60);
   return [hours > 0 ? `${hours} h` : '', minutes % 60 > 0 ? `${minutes % 60} min` : ''].filter(Boolean).join(' ');
@@ -92,7 +113,7 @@ export function toBookingRow(booking: AtcBooking, now: number, is12h = false): A
     vid: booking.vid || NO_VALUE,
     rating: booking.rating || NO_VALUE,
     date: `${WEEKDAYS[phtStart.getUTCDay()]}, ${fullDate(phtStart)}`,
-    zulu: `${zuluDay}${clock(zuluStart, '')}Z-${clock(new Date(end), '')}Z`,
+    zulu: `${zuluDay}${zuluTime(zuluStart)}-${zuluTime(new Date(end))}`,
     pht: [phtStart, inPhilippines(end)].map((date) => phtTime(date, is12h)).join(is12h ? ' - ' : '-'),
     duration: durationText(end - start) || NO_VALUE,
     type: booking.type === 'training' ? 'Training' : booking.type === 'exam' ? 'Exam' : '',

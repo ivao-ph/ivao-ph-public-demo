@@ -17,7 +17,7 @@ After Log In, open Data Management > ATC Bookings. A small Cloudflare Worker rea
 
 ## ATC Session Lookup
 
-Open to everyone in the demo, without logging in. Controllers who are online now are shown live from the public IVAO feed. Names, member dates and past sessions need an IVAO API key, so the demo only has them, made up, for its sample VIDs (such as 100100, 100211 and 200447).
+Open to everyone in the demo, without logging in. The same Cloudflare Worker reads the online sessions at the Philippine ATC positions, past and present, and the last ATC session of a VID from IVAO. The VID lookup has no names there; its sample VIDs (such as 100100, 100211 and 200447) show made-up details. While that Worker is not connected, the sessions are made up.
 
 ## Run locally
 

@@ -14,6 +14,7 @@ const COMPACT_SCROLL_OFFSET = 40;
 
 const MANAGE_SHORTCUTS: readonly MenuCard[] = [
   manageMenuCard('/atc-bookings-manage', 'ATC_BOOKINGS'),
+  manageMenuCard('/atc-session-lookup', 'ATC_SESSIONS'),
   manageMenuCard('/events-manage', 'EVENTS'),
 ];
 
