@@ -13,7 +13,7 @@ Open Log In and enter any VID: the demo signs you in as a dummy user (IVAO's log
 
 ## ATC Bookings
 
-After Log In, open Data Management > ATC Bookings. A small Cloudflare Worker reads the Philippine bookings from IVAO and posts them to a Discord test channel, by button (once every 10 minutes for all visitors together) or every day at chosen times (up to 4, shared by all visitors). While that Worker is not connected, the page shows made-up bookings and cannot send.
+After Log In, open Data Management > ATC Bookings. A small Cloudflare Worker reads the Philippine bookings from IVAO and posts them to Discord, by button (once every 10 minutes for all visitors together) or every day at chosen times (up to 4, shared by all visitors). While that Worker is not connected, the page shows made-up bookings and cannot send.
 
 ## ATC Session Lookup
 

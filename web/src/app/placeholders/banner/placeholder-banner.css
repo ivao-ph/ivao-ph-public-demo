@@ -1,4 +1,5 @@
-/* The IVAO Philippines page banner: the page title on the left, island artwork behind. */
+/* The IVAO Philippines page banner: the page title on the left, a photo of the islands and an aircraft behind
+   (at night in the dark theme: styles-theme.css). */
 .page-banner {
   position: relative;
   display: flex;
@@ -9,8 +10,8 @@
   padding: 0 1rem;
   margin: 0 0 1.5rem calc(50% - 50vw);
   overflow: hidden;
-  background-color: #0b3d91;
-  background-image: url('../../../../public/images/banner-ivao-ph.svg');
+  background-color: #0d437c;
+  background-image: var(--banner-photo);
   background-position: right center;
   background-repeat: no-repeat;
   background-size: cover;
@@ -19,7 +20,7 @@
 .banner-overlay {
   position: absolute;
   inset: 0;
-  /* Dark theme only: a dim layer over the artwork (transparent in light). */
+  /* A dark fade on the left that keeps the white title readable. */
   background: var(--c-banner-photo-dim);
 }
 
@@ -42,7 +43,7 @@
   justify-content: center;
 }
 
-/* Text on the artwork is literal white (it sits on a solid blue sky), with a soft shadow for the lighter areas. */
+/* Text on the artwork is literal white (it sits on the darkened side of the photo), with a soft shadow for the lighter areas. */
 .banner-title,
 .banner-secondary-title,
 .banner-subheading,
@@ -93,12 +94,21 @@
   text-decoration: underline;
 }
 
+/* The aircraft moves to the right edge, clear of the longer titles. */
+@media (max-width: 1000px) {
+  .page-banner {
+    background-position: right -130px center;
+  }
+}
+
 @media (max-width: 700px) {
   .page-banner {
     height: auto;
     min-height: 100px;
     padding: 0.5rem 1rem;
     margin-bottom: 1rem;
+    /* The islands only: the aircraft does not fit beside the title. */
+    background-position: 69% center;
   }
 
   .banner-content {
@@ -113,8 +123,8 @@
     font-size: 0.85rem;
   }
 
-  /* The plane and island sit under the text on a phone, so a blue wash keeps the white text readable. */
+  /* The islands sit under the text on a phone, so a blue wash keeps the white text readable. */
   .banner-overlay {
-    background: linear-gradient(90deg, rgba(8, 40, 110, 0.55) 0%, rgba(8, 40, 110, 0.35) 60%, transparent 100%);
+    background: linear-gradient(90deg, rgba(5, 28, 80, 0.75) 0%, rgba(5, 28, 80, 0.35) 70%, rgba(5, 28, 80, 0.1) 100%);
   }
 }

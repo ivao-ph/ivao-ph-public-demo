@@ -2,42 +2,104 @@
   display: block;
 }
 
-/* The bar and the map fill the window below the site header; the footer follows when scrolling. */
+/* The map fills the window below the site header; the footer follows when scrolling. */
 .live-traffic {
+  position: relative;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   height: calc(100dvh - var(--live-traffic-top, 0px));
   min-height: 24rem;
 }
 
-.live-traffic__bar {
+/* Floats over the map: the page title, which turns into "Open in new tab" on hover. Its place and width are not free: from
+   1085px (see the end of this file) it hides Webeye's Donate button. */
+.live-traffic__open {
+  position: absolute;
+  top: 8px;
+  right: 64px;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 222px;
+  height: 40px;
+  padding: 0 0.75rem;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.6rem 1.25rem;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid var(--c-line-soft);
+  border-radius: 8px;
+  background: var(--c-surface);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.22);
+  color: var(--c-brand-ink);
+  font-family: 'IVAO Sans', 'Segoe UI', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.live-traffic__open:hover,
+.live-traffic__open:focus-visible {
   background: var(--c-tint-2);
+}
+
+.live-traffic__open:focus-visible {
+  outline: 2px solid var(--c-brand-ink);
+  outline-offset: 2px;
+}
+
+.live-traffic__open svg {
+  flex: none;
+}
+
+/* Both labels share one place, so the icon does not move on hover. */
+.live-traffic__labels {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  min-width: 0;
+}
+
+.live-traffic__heading,
+.live-traffic__action {
+  grid-area: 1 / 1;
+  min-width: 0;
+  max-width: 100%;
+  transition: opacity 0.15s ease;
 }
 
 .live-traffic__heading {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 0.75rem;
-  color: var(--c-slate-600);
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
 }
 
-.live-traffic__bar h1 {
+.live-traffic__heading h1 {
   margin: 0;
-  white-space: nowrap;
   color: var(--c-slate-900);
-  font-size: 1.25rem;
+  font: inherit;
 }
 
-.live-traffic__bar .live-traffic__open {
-  flex: none;
-  width: auto;
-  text-decoration: none;
+.live-traffic__note {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--c-slate-600);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.live-traffic__action,
+.live-traffic__open:hover .live-traffic__heading,
+.live-traffic__open:focus-visible .live-traffic__heading {
+  opacity: 0;
+}
+
+.live-traffic__open:hover .live-traffic__action,
+.live-traffic__open:focus-visible .live-traffic__action {
+  opacity: 1;
 }
 
 .live-traffic__loading {
@@ -45,10 +107,33 @@
   color: var(--c-slate-600);
 }
 
-.live-traffic iframe {
-  display: block;
+/* Webeye has no option to hide Donate, and a page cannot restyle another website's frame. Below 1085px Donate has no fixed
+   place, so Webeye's whole top row (Donate, Backtrack, search, clock) is cut off. "clip" and not "hidden", so that tabbing
+   to a cut-off button cannot scroll it back. */
+.live-traffic__map {
+  --webeye-top-row: 56px;
   flex: 1;
-  width: 100%;
   min-height: 0;
+  overflow: clip;
+}
+
+.live-traffic__map iframe {
+  display: block;
+  width: 100%;
+  height: calc(100% + var(--webeye-top-row));
+  margin-top: calc(-1 * var(--webeye-top-row));
   border: 0;
+}
+
+/* Wide enough for Webeye's full top row, even beside its open flight panel: nothing is cut off, and our button lies exactly
+   over Donate (and Backtrack, which Webeye adds for somebody logged in to it), left of the search box. */
+@container (min-width: 1085px) {
+  .live-traffic__map {
+    --webeye-top-row: 0px;
+  }
+
+  .live-traffic__open {
+    top: 12px;
+    right: 492px;
+  }
 }

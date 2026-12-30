@@ -4,7 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { currentPage } from '../../shared/page-titles';
 
-/** The page banner: the page title on the left, Philippine island artwork behind. */
+/** The page banner: the page title on the left, a photo of Philippine islands and an aircraft behind. */
 @Component({
   selector: 'app-placeholder-banner',
   standalone: true,

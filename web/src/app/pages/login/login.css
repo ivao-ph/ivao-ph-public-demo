@@ -5,11 +5,12 @@
   margin-top: 1.4rem;
 }
 
-/* Log In and its return page: one height for every state, so the card never changes size. */
+/* Log In and its return page: the height of the IVAO VID step. The card grows downward for the password field or an error,
+   so the fields above stay in place. */
 .login-panel {
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  min-height: 285px;
+  min-height: 205px;
 }
 
 .login-panel--busy {
