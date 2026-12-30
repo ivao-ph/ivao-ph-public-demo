@@ -77,6 +77,8 @@ interface AutoSendSettings {
 interface AutoSendResponse extends AutoSendSettings {
   /** Only when it is not MAX_SEND_TIMES (the public demo allows fewer). */
   max_times?: number;
+  /** False only in the public demo, for a visitor who may not send: the sending buttons are left out. */
+  can_send?: boolean;
   last_result: 'sent' | 'partial' | 'empty' | 'failed' | 'missed' | null;
   last_problem: string;
   last_result_at: string | null;
@@ -191,6 +193,9 @@ export class AtcBookingsManageComponent implements OnInit {
   /* The Automatic Sending window */
   readonly autoSaved = signal<AutoSendResponse | null>(null);
   readonly autoOpen = signal(false);
+  /** Until the first answer (or failure) the buttons keep their place without showing. */
+  readonly isSendingKnown = signal(false);
+  readonly isSendingAllowed = signal(true);
   /** What is chosen in the window; saved with Save Settings. */
   readonly autoDraft = signal<AutoSendSettings>({
     is_active: false,
@@ -400,6 +405,8 @@ export class AtcBookingsManageComponent implements OnInit {
       .subscribe({
         next: (settings) => {
           this.autoSaved.set(settings);
+          this.isSendingKnown.set(true);
+          this.isSendingAllowed.set(settings.can_send !== false);
           if (open) {
             this.isAutoLoading.set(false);
             this.customTime.set('');
@@ -414,6 +421,7 @@ export class AtcBookingsManageComponent implements OnInit {
           }
         },
         error: (error: HttpErrorResponse) => {
+          this.isSendingKnown.set(true);
           // When the page opens, only the "On" mark is missing: no message for that.
           if (open) {
             this.isAutoLoading.set(false);

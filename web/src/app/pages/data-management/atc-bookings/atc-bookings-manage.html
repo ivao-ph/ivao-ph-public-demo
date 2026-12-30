@@ -5,22 +5,24 @@
     <div class="dashboard-header manage-toolbar">
       <p>{{ page?.entry?.description }}</p>
 
-      <div class="manage-toolbar-actions">
-        <button
-          type="button"
-          class="universal-button universal-button--edit"
-          [disabled]="isAutoLoading()"
-          (click)="openAuto()"
-        >
-          Automatic Sending
-          @if (autoSaved()?.is_active) {
-            <span class="bookings-on">On</span>
-          }
-        </button>
-        <button type="button" class="universal-button universal-button--primary" (click)="openSend()">
-          Send to Discord
-        </button>
-      </div>
+      @if (isSendingAllowed()) {
+        <div class="manage-toolbar-actions" [style.visibility]="isSendingKnown() ? null : 'hidden'">
+          <button
+            type="button"
+            class="universal-button universal-button--edit"
+            [disabled]="isAutoLoading()"
+            (click)="openAuto()"
+          >
+            Automatic Sending
+            @if (autoSaved()?.is_active) {
+              <span class="bookings-on">On</span>
+            }
+          </button>
+          <button type="button" class="universal-button universal-button--primary" (click)="openSend()">
+            Send to Discord
+          </button>
+        </div>
+      }
     </div>
 
     <app-popup-message type="error" [message]="error()" (closed)="error.set('')" />
@@ -75,7 +77,6 @@
       @if (loadError() || failedDays()) {
         <div class="status-box error bookings-problem" role="alert">{{ loadError() || failedDays() }}</div>
       }
-
       @if (list()) {
         <div class="table-wrap table-wrap--admin bookings-table">
           <table>
@@ -259,7 +260,6 @@
     </div>
   </div>
 }
-
 @if (autoOpen()) {
   <div class="manage-modal-backdrop">
     <div class="manage-modal-card" role="dialog" aria-modal="true" aria-label="Automatic Sending">
