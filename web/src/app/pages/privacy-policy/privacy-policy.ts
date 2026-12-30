@@ -73,15 +73,14 @@ import { PlaceholderBannerComponent } from '../../placeholders/banner/placeholde
         <h2>Sharing</h2>
         <p>We do not sell personal information. The Members page is public, so anyone can see what it lists.</p>
         <p>
-          The Airport Parking map on the Pilot's Lounge and ATC Lounge pages and the airport map on the Airports page
-          load their images from OpenStreetMap, so OpenStreetMap receives your IP address and browser details when a map
-          is shown (see the
+          The airport map on the Pilot's Lounge and ATC Lounge pages and the map on the Airports page load their images
+          from OpenStreetMap, so OpenStreetMap receives your IP address and browser details when a map is shown (see the
           <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener noreferrer"
             >OpenStreetMap Foundation Privacy Policy</a
           >).
         </p>
         <p>
-          The Live Traffic page shows IVAO Webeye, which is loaded from IVAO, so IVAO receives your IP address and
+          The IVAO Webeye page shows IVAO's live map, which is loaded from IVAO, so IVAO receives your IP address and
           browser details as if you had opened Webeye yourself.
         </p>
 

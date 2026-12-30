@@ -12,14 +12,7 @@ import { DATA_MANAGE_MESSAGES } from '../../../shared/data-manage-messages';
 import { LINK_URL_ERROR, LINK_URL_MAX_LENGTH, linkUrlValidator } from '../../../shared/link-url';
 import { injectCurrentPage } from '../../../shared/page-titles';
 import { PHILIPPINE_AIRPORTS } from '../../../shared/philippine-airports';
-import {
-  ALL_PHILIPPINE_AIRPORTS_LABEL,
-  CHARTS_PAGE_ENABLED,
-  ChartAirportMode,
-  ChartAirports,
-  MAX_CHART_AIRPORTS,
-  namedChartAirports,
-} from '../../../shared/public-charts';
+import { ChartAirportMode, ChartAirports, MAX_CHART_AIRPORTS, chartAirportsText } from '../../../shared/public-charts';
 import { QrUploadComponent } from '../../../shared/qr-upload/qr-upload';
 import { buildSubmitErrorMessage } from '../../../shared/submit-error-utils';
 import { TablePagination, TablePaginationComponent } from '../../../shared/table-pagination/table-pagination';
@@ -57,7 +50,7 @@ const EMPTY_FILTERS: Record<ChartColumnKey, string> = {
 };
 
 /**
- * Data management page for the flight charts found by the public Charts search: a PDF (chosen on this device or sent from
+ * Data management page for the flight charts shown on the Charts tab of the lounges: a PDF (chosen on this device or sent from
  * a phone through a QR code, up to 50 MB, kept in a folder on the server), its name, the airports it is listed for (one
  * airport or none, several airports, or every Philippine airport), an optional description and the Enabled switch.
  * Instead of a PDF a chart can be a link: the public page then sends the visitor to that web address (it can be
@@ -91,7 +84,6 @@ export class ChartsManageComponent implements OnInit {
   readonly messages = DATA_MANAGE_MESSAGES;
   readonly airports = PHILIPPINE_AIRPORTS;
   readonly maxAirports = MAX_CHART_AIRPORTS;
-  readonly chartsPageEnabled = CHARTS_PAGE_ENABLED;
   readonly noAirportMessage = 'Add at least one airport.';
   readonly chartAccept = getAcceptAttribute(CHART_RULES);
   readonly chartHelperText = CHART_RULES.helperText;
@@ -247,7 +239,7 @@ export class ChartsManageComponent implements OnInit {
 
   /** "RPLL", "RPLL, RPVM" or "All Philippine Airports"; empty for a chart of no airport. */
   formatAirports(item: ChartRow): string {
-    return item.airport_mode === 'COUNTRY' ? ALL_PHILIPPINE_AIRPORTS_LABEL : namedChartAirports(item).join(', ');
+    return chartAirportsText(item);
   }
 
   loadCharts(): void {

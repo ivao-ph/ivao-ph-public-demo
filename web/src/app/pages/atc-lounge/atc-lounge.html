@@ -1,13 +1,7 @@
 <section class="home-shell">
-  <div class="form-shell home-content">
+  <div class="form-shell home-content lounge-shell">
     <app-placeholder-banner subheading="IVAO PHILIPPINES" title="ATC Lounge"></app-placeholder-banner>
 
-    <app-weather></app-weather>
-
-    <app-parking-search></app-parking-search>
-
-    <app-online-traffic></app-online-traffic>
-
-    <app-chart-search></app-chart-search>
+    <app-airport-sections page="/atc-lounge" defaultView="online" [views]="views" />
   </div>
 </section>

@@ -1,5 +1,5 @@
 import { CommonModule, DatePipe } from '@angular/common';
-import { Component, DestroyRef, inject, input } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -11,11 +11,12 @@ import {
   PilotColumn,
   SortState,
 } from '../../services/online-traffic.service';
+import { controllersOf, pilotsOf } from './online-filter';
 import { formatAltitudeFt, formatOnlineTime } from '../traffic-format';
 
 /**
- * The "Online Pilots" and "Online Air Traffic Controllers" sections, shown by Home, Pilot's Lounge and ATC Lounge. The
- * data comes from the shared OnlineTrafficService, so the pages always show the same lists.
+ * The "Online Pilots" and "Online Air Traffic Controllers" sections, shown by Home and the ATC Lounge. The data
+ * comes from the shared OnlineTrafficService, so the pages always show the same lists.
  */
 @Component({
   selector: 'app-online-traffic',
@@ -27,22 +28,20 @@ import { formatAltitudeFt, formatOnlineTime } from '../traffic-format';
 export class OnlineTrafficComponent {
   private readonly traffic = inject(OnlineTrafficService);
 
-  /** Shows the controllers above the pilots (Pilot's Lounge); the pilots come first otherwise. */
-  readonly atcFirst = input(false);
+  /** Lists only the flights and the controllers of this airport; everyone when empty. */
+  readonly icao = input('');
 
-  readonly pilots = this.traffic.pilots;
   readonly pilotsLoaded = this.traffic.pilotsLoaded;
   readonly pilotsError = this.traffic.pilotsError;
   readonly pilotsUpdatedAt = this.traffic.pilotsUpdatedAt;
-  readonly sortedPilots = this.traffic.sortedPilots;
+  readonly shownPilots = computed(() => pilotsOf(this.traffic.sortedPilots(), this.icao()));
   readonly pilotSort = this.traffic.pilotSort;
   readonly pilotColumns = PILOT_COLUMNS;
 
-  readonly atcGroups = this.traffic.atcGroups;
   readonly atcLoaded = this.traffic.atcLoaded;
   readonly atcError = this.traffic.atcError;
   readonly atcUpdatedAt = this.traffic.atcUpdatedAt;
-  readonly sortedAtcGroups = this.traffic.sortedAtcGroups;
+  readonly shownAtcGroups = computed(() => controllersOf(this.traffic.sortedAtcGroups(), this.icao()));
   readonly atcSort = this.traffic.atcSort;
   readonly atcColumns = ATC_COLUMNS;
   readonly formatOnlineTime = formatOnlineTime;

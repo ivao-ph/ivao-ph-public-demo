@@ -1,54 +1,5 @@
-<section class="home-section" id="weather" [attr.aria-labelledby]="part() === 'all' ? 'weather-title' : null">
-  @if (part() === 'all') {
-    <div class="home-section__header">
-      <h2 id="weather-title">Weather &amp; NOTAMs</h2>
-    </div>
-
-    <form class="universal-form weather-form" novalidate (submit)="$event.preventDefault(); fetchWeather()">
-      <label class="uf-field weather-form__field">
-        <span>Type in the airport ICAO code</span>
-        <input
-          type="text"
-          list="weather-airports"
-          maxlength="4"
-          placeholder=" "
-          autocomplete="off"
-          autocapitalize="characters"
-          autocorrect="off"
-          spellcheck="false"
-          data-lpignore="true"
-          data-1p-ignore="true"
-          [value]="weatherIcao()"
-          (input)="onWeatherIcaoInput($any($event.target))"
-        />
-        <datalist id="weather-airports">
-          <option *ngFor="let airport of airports" [value]="airport.icao">{{ airport.name }}</option>
-        </datalist>
-      </label>
-      <!-- The two buttons wrap together, so "Reload weather" never takes a row of its own. -->
-      <div class="weather-form__actions">
-        <button type="submit" class="universal-submit-btn weather-form__button" [disabled]="weatherLoading()">
-          Get weather &amp; NOTAMs
-        </button>
-        <button
-          type="button"
-          class="weather-link-btn weather-link-btn--end"
-          aria-label="Reload weather"
-          title="Reload weather"
-          *ngIf="weatherShownIcao()"
-          [disabled]="reportsLoading()"
-          (click)="reloadReports()"
-        >
-          <ng-container *ngTemplateOutlet="reloadIcon"></ng-container>
-          <span class="weather-link-btn__text">Reload weather</span>
-        </button>
-      </div>
-    </form>
-
-    <div class="weather-status" aria-live="polite">
-      <p class="status-box error" *ngIf="weatherError()">{{ weatherError() }}</p>
-    </div>
-  } @else if (part() === 'weather' && weatherShownIcao()) {
+<section class="home-section">
+  @if (part() === 'weather' && weatherShownIcao()) {
     <div class="weather-reload-row">
       <button type="button" class="weather-link-btn" [disabled]="reportsLoading()" (click)="reloadReports()">
         <ng-container *ngTemplateOutlet="reloadIcon"></ng-container>
@@ -58,7 +9,7 @@
   }
 
   <div class="weather-reports" *ngIf="weatherShownIcao() as icao">
-    @if (part() !== 'notams') {
+    @if (part() === 'weather') {
       <article class="weather-report">
         <h3>
           METAR <span class="weather-report__icao">{{ icao }}</span>
@@ -181,7 +132,7 @@
         <ng-template #dash>–</ng-template>
       </article>
     }
-    @if (part() !== 'weather') {
+    @if (part() === 'notams') {
       <article class="weather-report weather-report--wide" id="notams">
         <div class="weather-report__head">
           <h3 *ngIf="!pasting(); else pasteTitle">

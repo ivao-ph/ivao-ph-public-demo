@@ -1,0 +1,91 @@
+/* The row at the top of the lounges' tabs and of the Airports page: the tabs or the heading, and the airport field. */
+.airport-head {
+  display: flex;
+  align-items: center;
+  gap: 0 1rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.airport-picker {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-bottom: 0.5rem;
+}
+
+.airport-tabs {
+  display: flex;
+  flex: 0 0 auto;
+  align-self: stretch;
+  margin-bottom: -1px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.airport-tabs button {
+  flex: 0 0 auto;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--c-slate-600);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.airport-tabs button:hover,
+.airport-tabs button[aria-selected='true'] {
+  color: var(--c-brand-ink);
+}
+
+.airport-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--c-ph-gold);
+}
+
+.airport-tabs button:focus-visible {
+  outline: 2px solid var(--c-link);
+  outline-offset: -3px;
+}
+
+/* The same width for any count, also for none, so the tabs after it stay in place. */
+.airport-tabs__count {
+  display: inline-block;
+  min-width: 2.2rem;
+  margin-left: 0.2rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--c-badge-bg);
+  color: var(--c-badge-ink);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.airport-tabs__count--none {
+  visibility: hidden;
+}
+
+.airport-notice {
+  margin: 1.5rem 0 0;
+  color: var(--c-slate-500);
+  font-size: 0.82rem;
+}
+
+/* Too narrow for one row: the tabs go below the airport. */
+@media (max-width: 1080px) {
+  .airport-head {
+    flex-wrap: wrap;
+  }
+
+  .airport-tabs {
+    flex: 1 0 100%;
+    order: 1;
+    min-width: 0;
+    margin-top: 0.75rem;
+  }
+}
+
+@media (max-width: 900px) {
+  .airport-head {
+    column-gap: 0.6rem;
+  }
+}

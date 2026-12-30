@@ -304,12 +304,7 @@
             </label>
 
             <small class="universal-helper-text-gray">
-              @if (chartsPageEnabled) {
-                Optional. Leave empty for a chart that belongs to no single airport.
-              } @else {
-                A chart without an airport is not found by the Charts search, so visitors do not see it. For a chart of
-                every airport, choose Whole country.
-              }
+              Optional. Leave empty for a chart that belongs to no single airport.
             </small>
             <small class="uf-error" *ngIf="showInvalid('airport_icao')">{{ invalidIcaoMessage }}</small>
           </div>

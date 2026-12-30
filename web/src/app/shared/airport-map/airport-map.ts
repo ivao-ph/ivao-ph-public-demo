@@ -12,43 +12,32 @@ import {
 } from '@angular/core';
 import * as L from 'leaflet';
 
-import { NearbyAircraft, flightRoute } from '../../services/airport-traffic.service';
+import { LiveAircraft } from '../../services/airport-traffic.service';
+import { AircraftLayer } from '../aircraft-layer';
 import { AirportParkingSpot, isSimulatorSource } from '../airport-parking';
 import { textElement } from '../leaflet-map';
-import { parkingPopupContent } from '../parking-search/parking-popup';
-import { formatAltitudeFt } from '../traffic-format';
 import { AirportMapData } from './airport-map-data';
 import { AirportMapView, CLOSE_ZOOM } from './airport-map-view';
+import { parkingPopupContent } from './parking-popup';
 
 const SPOT_ZOOM = 18;
 
-const PLANE_SHAPE =
-  'M12 1.5c-.9 0-1.5 1-1.5 2.4v5L2 14v2.2l8.5-2.6v5L8 20.5V22l4-1 4 1v-1.5l-2.5-1.9v-5L22 16.2V14l-8.5-5.1v-5' +
-  'C13.5 2.5 12.9 1.5 12 1.5z';
-const SVG = 'http://www.w3.org/2000/svg';
-
-interface AircraftMarker {
-  readonly marker: L.Marker;
-  /** What the icon shows; it is only drawn again when this changes. */
-  look: string;
-}
-
 /**
- * The map of the Airports page: the airport drawn over faded OpenStreetMap tiles, with its parking spots and the live IVAO
- * aircraft. Each aircraft keeps its marker between refreshes, so an open popup stays open. Styles: airport-map.css and
- * leaflet-map.css; colors: --c-airport-* in styles-theme.css.
+ * The map of the lounges' Airport tab: the airport drawn over faded OpenStreetMap tiles, with its parking spots and the
+ * live IVAO aircraft. Styles: airport-map.css, map-frame.css, aircraft-layer.css and leaflet-map.css; colors:
+ * --c-airport-* in styles-theme.css.
  */
 @Component({
   selector: 'app-airport-map',
   standalone: true,
   templateUrl: './airport-map.html',
-  styleUrls: ['../leaflet-map.css', './airport-map.css'],
+  styleUrls: ['../leaflet-map.css', '../map-frame.css', '../aircraft-layer.css', './airport-map.css'],
 })
 export class AirportMapComponent implements OnDestroy {
   /** Null while it is loading. */
   readonly data = input.required<AirportMapData | null>();
   readonly spots = input.required<readonly AirportParkingSpot[]>();
-  readonly aircraft = input.required<readonly NearbyAircraft[]>();
+  readonly aircraft = input.required<readonly LiveAircraft[]>();
   /** The spot or aircraft to go to, as a new object each time one is chosen. */
   readonly focused = input<{ spotId: number } | { sessionId: number } | null>(null);
 
@@ -63,9 +52,8 @@ export class AirportMapComponent implements OnDestroy {
   private readonly view = new AirportMapView((zoom) => this.sizeSpots(zoom));
   private readonly map = this.view.map;
   private readonly gateLayer = L.layerGroup();
-  private readonly aircraftLayer = L.layerGroup();
+  private readonly aircraftLayer = new AircraftLayer();
   private readonly spotMarkers = new Map<number, L.CircleMarker>();
-  private readonly aircraftMarkers = new Map<number, AircraftMarker>();
   private readonly onFullScreenChange = (): void =>
     this.isFullScreen.set(document.fullscreenElement === this.box().nativeElement);
 
@@ -90,11 +78,11 @@ export class AirportMapComponent implements OnDestroy {
     effect(() => {
       const aircraft = this.aircraft();
       if (this.map()) {
-        untracked(() => this.drawAircraft(aircraft));
+        untracked(() => this.aircraftLayer.draw(aircraft));
       }
     });
     effect(() => this.toggleLayer(this.gateLayer, this.showGates()));
-    effect(() => this.toggleLayer(this.aircraftLayer, this.showAircraft()));
+    effect(() => this.toggleLayer(this.aircraftLayer.group, this.showAircraft()));
     effect(() => {
       const focused = this.focused();
       if (focused && this.map()) {
@@ -144,80 +132,10 @@ export class AirportMapComponent implements OnDestroy {
     this.view.scaleToZoom();
   }
 
-  private drawAircraft(aircraft: readonly NearbyAircraft[]): void {
-    const present = new Set(aircraft.map((item) => item.sessionId));
-    for (const [sessionId, { marker }] of this.aircraftMarkers) {
-      if (!present.has(sessionId)) {
-        marker.remove();
-        this.aircraftLayer.removeLayer(marker);
-        this.aircraftMarkers.delete(sessionId);
-      }
-    }
-
-    for (const item of aircraft) {
-      const look = [item.callsign, item.heading, item.onGround].join('|');
-      const known = this.aircraftMarkers.get(item.sessionId);
-      if (known) {
-        known.marker.setLatLng([item.latitude, item.longitude]);
-        known.marker.setPopupContent(this.aircraftPopup(item));
-        if (known.look !== look) {
-          known.look = look;
-          known.marker.setIcon(this.aircraftIcon(item));
-        }
-        continue;
-      }
-
-      const marker = L.marker([item.latitude, item.longitude], {
-        icon: this.aircraftIcon(item),
-        alt: `Aircraft ${item.callsign}`,
-      })
-        .bindPopup(this.aircraftPopup(item))
-        .addTo(this.aircraftLayer);
-      this.aircraftMarkers.set(item.sessionId, { marker, look });
-    }
-  }
-
-  private aircraftIcon(item: NearbyAircraft): L.DivIcon {
-    const content = document.createElement('div');
-    const svg = document.createElementNS(SVG, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('width', '26');
-    svg.setAttribute('height', '26');
-    svg.style.transform = `rotate(${item.heading}deg)`;
-    const shape = document.createElementNS(SVG, 'path');
-    shape.setAttribute('d', PLANE_SHAPE);
-    svg.append(shape);
-    content.append(svg, textElement('span', item.callsign));
-    return L.divIcon({
-      className: item.onGround ? 'airport-aircraft airport-aircraft--parked' : 'airport-aircraft',
-      html: content,
-      iconSize: [26, 26],
-      popupAnchor: [0, -12],
-    });
-  }
-
-  private aircraftPopup(item: NearbyAircraft): HTMLElement {
-    const content = document.createElement('div');
-    const details = document.createElement('dl');
-    details.className = 'airport-popup';
-    const rows = [
-      ['Pilot', item.name || item.vid],
-      ['Aircraft', item.aircraft || 'No flight plan'],
-      ['From - To', flightRoute(item)],
-      ['Altitude', item.onGround ? 'On ground' : formatAltitudeFt(item.altitudeFt)],
-      ['Speed', item.groundSpeedKt === null ? '-' : `${item.groundSpeedKt} kt`],
-    ];
-    for (const [name, value] of rows) {
-      details.append(textElement('dt', name), textElement('dd', value));
-    }
-    content.append(textElement('strong', item.callsign), details);
-    return content;
-  }
-
   private goTo(target: { spotId: number } | { sessionId: number }): void {
     const map = this.map();
     const isSpot = 'spotId' in target;
-    const marker = isSpot ? this.spotMarkers.get(target.spotId) : this.aircraftMarkers.get(target.sessionId)?.marker;
+    const marker = isSpot ? this.spotMarkers.get(target.spotId) : this.aircraftLayer.markerOf(target.sessionId);
     if (!map || !marker) {
       return;
     }
@@ -228,7 +146,7 @@ export class AirportMapComponent implements OnDestroy {
       this.gateLayer.addTo(map);
     } else {
       this.showAircraft.set(true);
-      this.aircraftLayer.addTo(map);
+      this.aircraftLayer.group.addTo(map);
     }
     this.view.movedByVisitor = true;
     map.setView(marker.getLatLng(), isSpot ? SPOT_ZOOM : map.getZoom());

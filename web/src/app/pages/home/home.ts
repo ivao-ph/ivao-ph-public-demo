@@ -83,13 +83,13 @@ export class HomeComponent implements OnInit, OnDestroy {
           title: "Pilot's Lounge",
           items: [
             {
-              text: "Added Airport Parking to the Pilot's Lounge, the same search as on the ATC Lounge page, so an airport searched on one page is shown on the other.",
+              text: "Added the FS Sceneries, Charts, Weather, NOTAMs and Airport tabs to the Pilot's Lounge, with one Airport field that is shared with the ATC Lounge and Airports pages, so you choose an airport only once.",
             },
             {
-              text: "Added File a Flight Plan to the Pilot's Lounge, so you can look up your SimBrief flight plan, and the Weather & NOTAMs section, where you type an airport to see its METAR, TAF and NOTAMs.",
+              text: "Added File a Flight Plan to the Pilot's Lounge, so you can look up your SimBrief flight plan and copy it to IVAO.",
             },
             {
-              text: "Added the airport chart search to the Pilot's Lounge, which lists the charts IVAO Philippines has for the airport, including charts for several airports or the whole Philippines, followed by other chart websites.",
+              text: "Added the FS Sceneries tab to the Pilot's Lounge with the recommended airport sceneries, all of them or those of one airport, and a download link for each flight simulator.",
             },
           ],
         },
@@ -97,21 +97,21 @@ export class HomeComponent implements OnInit, OnDestroy {
           title: 'ATC Lounge',
           items: [
             {
-              text: "Added the airport chart search to the ATC Lounge page, the same as on the Pilot's Lounge, so an airport searched on one page is shown on the other.",
+              text: "Added the Weather, NOTAMs and Charts tabs to the ATC Lounge page, the same as on the Pilot's Lounge.",
             },
             {
-              text: 'Added the ATC Lounge page with Airport Parking, where you search a Philippine airport to see a map and a list of its parking stands, hangars and terminal gates and the airlines that use them, with simulator data only where real-world data is missing.',
+              text: "Added the Airport tab to the ATC Lounge and Pilot's Lounge pages, with a gate search, the airlines of each terminal, and a map and a list of the airport's parking stands, hangars and gates.",
             },
             {
-              text: "Added the live Online Air Traffic Controllers to the ATC Lounge page, the same list as on the Home page and the Pilot's Lounge.",
+              text: 'Added the live Online Pilots and Online Air Traffic Controllers to the ATC Lounge page, for all of the Philippines or for the airport you choose.',
             },
           ],
         },
         {
-          title: 'Documents, Sceneries and Contacts',
+          title: 'Documents and Contacts',
           items: [
             {
-              text: 'Added the Documents page, where you can open or download the files shared by IVAO Philippines, the Sceneries page with the recommended airport sceneries and a download link for each flight simulator, and the Contacts page with the contact details of our staff.',
+              text: 'Added the Documents page, where you can open or download the files shared by IVAO Philippines, and the Contacts page with the contact details of our staff.',
             },
           ],
         },
@@ -139,7 +139,7 @@ export class HomeComponent implements OnInit, OnDestroy {
               dataPages: ['AIRPORT_PARKING'],
             },
             {
-              text: 'Added the Airport Terminals page under Data Management, where you can list the airlines of each terminal, which Airport Parking shows.',
+              text: 'Added the Airport Terminals page under Data Management, where you can list the airlines of each terminal, which the Airport tab of the lounges shows.',
               dataPages: ['AIRPORT_TERMINALS'],
             },
             {
@@ -186,7 +186,7 @@ export class HomeComponent implements OnInit, OnDestroy {
           items: [
             { text: 'Added a link to the IVAO Regulations in the Rules and Policies menu of the header.' },
             {
-              text: 'Added an Airports page: choose a Philippine airport to see its map with the gates and the live IVAO traffic, its charts, weather, NOTAMs, gates and sceneries in one place.',
+              text: 'Added an Airports page with a map of all Philippine airports and the live IVAO traffic: click a callsign to see the path it has flown.',
             },
             {
               text: 'Added profile photos: upload yours in Profile Settings and adjust it before saving. Staff who have a photo are shown with it on the Members and Contacts pages.',
@@ -198,7 +198,7 @@ export class HomeComponent implements OnInit, OnDestroy {
               text: 'Improved the messages and confirmation questions across the website, which now appear in pop-up windows so they are harder to miss.',
             },
             {
-              text: 'Updated the Privacy Policy to explain how profile photos, event history and the Airport Parking map are used.',
+              text: 'Updated the Privacy Policy to explain how profile photos, event history and the maps are used.',
             },
           ],
         },
@@ -216,7 +216,6 @@ export class HomeComponent implements OnInit, OnDestroy {
         { text: 'Documents' },
         { text: 'Events Creation', dataPages: ['EVENTS'] },
         { text: 'Manage Integrations', adminOnly: true },
-        { text: 'Sceneries' },
       ],
     },
   ];

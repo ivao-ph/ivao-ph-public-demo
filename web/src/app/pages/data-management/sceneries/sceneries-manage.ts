@@ -81,7 +81,7 @@ function linkControl(): FormControl<string> {
 }
 
 /**
- * Data management page for the airport sceneries shown on the public Sceneries page: the airport (its name is filled in
+ * Data management page for the airport sceneries shown on the Pilot's Lounge: the airport (its name is filled in
  * from a known ICAO code), the download link of each flight simulator (at least one), an optional picture and note, and
  * the Enabled switch. Like Documents it has no template import/export: a picture cannot travel in a CSV.
  */

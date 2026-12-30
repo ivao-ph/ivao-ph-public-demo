@@ -1,4 +1,4 @@
-import { PhilippineAirport } from '../philippine-airports';
+import { PhilippineAirport, isInternationalAirport } from '../philippine-airports';
 
 export interface AirportGroup {
   readonly label: string;
@@ -11,10 +11,9 @@ export function groupAirports(typed: string, airports: readonly PhilippineAirpor
   const found = airports.filter(
     ({ icao, name }) => icao.toLowerCase().includes(text) || name.toLowerCase().includes(text),
   );
-  const isInternational = ({ name }: PhilippineAirport): boolean => name.includes('International');
   return [
-    { label: 'International airports', airports: found.filter(isInternational) },
-    { label: 'Other airports', airports: found.filter((airport) => !isInternational(airport)) },
+    { label: 'International airports', airports: found.filter(isInternationalAirport) },
+    { label: 'Other airports', airports: found.filter((airport) => !isInternationalAirport(airport)) },
   ].filter((group) => group.airports.length > 0);
 }
 

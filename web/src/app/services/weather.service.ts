@@ -79,7 +79,6 @@ export interface ModelForecast {
 }
 
 const WEATHER_API = `${environment.apiUrl.replace(/\/$/, '')}/weather`;
-const ICAO_PATTERN = /^[A-Z]{4}$/;
 const WEATHER_UNAVAILABLE_MESSAGE = 'The weather is not available right now. Please try again in a few moments.';
 const PLAIN_ENGLISH_KEY = 'ivao_notam_plain_english_v1';
 
@@ -93,18 +92,17 @@ function readPlainEnglish(): boolean {
 }
 
 /**
- * The Weather & NOTAMs lookup, shared by every page that shows it (Pilot's Lounge and ATC Lounge): the airport typed,
- * the cards loaded, the "Plain English" switch and the pasted NOTAM on one page are the ones shown on the other.
+ * The weather and NOTAMs of the chosen airport, shared by the Pilot's Lounge and the ATC Lounge: the cards loaded, the
+ * "Plain English" switch and the pasted NOTAM on one page are the ones shown on the other.
  */
 @Injectable({ providedIn: 'root' })
 export class WeatherService {
   private readonly http = inject(HttpClient);
 
-  /** The lookup starts empty: no code typed, nothing loaded, no message. */
-  readonly icao = signal('');
-  readonly error = signal('');
-  /** The airport the cards below belong to; empty until a lookup starts. */
+  /** The airport the cards below belong to; empty while no airport is chosen. */
   readonly shownIcao = signal('');
+  /** The airport whose METAR, TAF and model forecast were asked for: only once its Weather tab is opened. */
+  private reportsIcao = '';
   readonly metarCard = signal<WeatherCard<AirportReport>>(loadingCard());
   readonly tafCard = signal<WeatherCard<AirportReport>>(loadingCard());
   readonly modelCard = signal<WeatherCard<AirportModelForecast>>(loadingCard());
@@ -120,8 +118,6 @@ export class WeatherService {
   );
   /** True while the NOTAMs are loading ("Reload NOTAMs" stays disabled). */
   readonly notamsLoading = computed(() => this.shownIcao() !== '' && this.notamCard().status === 'loading');
-  /** True while any of the cards is still loading (the lookup button stays disabled). */
-  readonly loading = computed(() => this.reportsLoading() || this.notamsLoading());
   /** Whether the listed NOTAMs are shown decoded. Off at first, and remembered in this browser. */
   readonly plainEnglish = signal(readPlainEnglish());
   /** Whether the "Paste a NOTAM" box is open. */
@@ -138,44 +134,30 @@ export class WeatherService {
     }
   }
 
-  /** Keeps the code to letters (ICAO codes have no digits or spaces), in capitals, at most 4 of them. */
-  setIcaoFromInput(input: HTMLInputElement): void {
-    const icao = input.value
-      .replace(/[^A-Za-z]/g, '')
-      .toUpperCase()
-      .slice(0, 4);
-    input.value = icao;
-    this.icao.set(icao);
-  }
-
-  /** Loads the METAR, TAF, model forecast and NOTAMs of the typed airport; each card appears as soon as its data does. */
-  fetch(): void {
-    const icao = this.icao();
-    this.shownIcao.set('');
-    // Asking for an airport leads back to its reports.
-    this.pasting.set(false);
-
-    if (!ICAO_PATTERN.test(icao)) {
-      this.error.set('Enter a 4-letter airport ICAO code, for example RPLL.');
+  /** Shows an airport (none when empty). Only the NOTAMs are loaded, whose number is on their tab. */
+  showAirport(icao: string): void {
+    if (this.shownIcao() === icao) {
       return;
     }
-
-    this.error.set('');
+    // Another airport leads back to its reports.
+    this.pasting.set(false);
+    this.shownIcao.set(icao);
     this.metarCard.set(loadingCard());
     this.tafCard.set(loadingCard());
     this.modelCard.set(loadingCard());
     this.notamCard.set(loadingCard());
-    this.shownIcao.set(icao);
-
-    this.loadReports(icao);
-    this.loadNotams(icao);
+    this.reportsIcao = '';
+    if (icao) {
+      this.loadNotams(icao);
+    }
   }
 
-  /** Looks up the airport chosen on the Airports page; nothing is loaded again when it is already the one shown. */
-  showAirport(icao: string): void {
-    if (this.shownIcao() !== icao) {
-      this.icao.set(icao);
-      this.fetch();
+  /** Loads the METAR, TAF and model forecast of the airport shown, unless that is done already. */
+  showReports(): void {
+    const icao = this.shownIcao();
+    if (icao && this.reportsIcao !== icao) {
+      this.reportsIcao = icao;
+      this.loadReports(icao);
     }
   }
 

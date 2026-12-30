@@ -17,16 +17,10 @@ import { DATA_MANAGE_MESSAGES } from '../shared/data-manage-messages';
 import { buildSubmitErrorMessage } from '../shared/submit-error-utils';
 
 const AIRPORT_PARKING_API = `${environment.apiUrl.replace(/\/$/, '')}/airport-parking`;
-const ICAO_PATTERN = /^[A-Z]{4}$/;
-
-export interface ParkingAirport {
-  icao: string;
-  name: string;
-}
 
 /**
- * The parking spots, terminals and state of the Airport Parking search. It is kept here, so every page that shows the
- * search shows the same airport, airline and search text. The API returns the enabled spots only, with the simulator
+ * The parking spots and terminals of the chosen airport, and what is searched in them. It is kept here, so both lounges show
+ * the same airline and search text. The API returns the enabled spots only, with the simulator
  * (X-Plane) ones just where real-world data is missing.
  */
 @Injectable({ providedIn: 'root' })
@@ -39,25 +33,10 @@ export class ParkingSearchService {
   readonly errorMessage = signal('');
   private readonly allSpots = signal<AirportParkingSpot[]>([]);
   private readonly allTerminals = signal<AirportTerminal[]>([]);
-  /** What is in the ICAO field. The search starts empty, with nothing shown. */
-  readonly typedIcao = signal('');
-  readonly icaoError = signal('');
-  /** The airport the results belong to; empty until a search is done. */
+  /** Empty while no airport is chosen. */
   readonly shownIcao = signal('');
   private readonly chosenAirline = signal('');
   readonly searchTerm = signal('');
-
-  /** The airports that have spots: the suggestions of the ICAO field. */
-  readonly airports = computed<ParkingAirport[]>(() => {
-    const names = new Map(this.allSpots().map((spot) => [spot.airport_icao, spot.airport_name]));
-    return [...names]
-      .map(([icao, name]) => ({ icao, name }))
-      .sort((left, right) => left.icao.localeCompare(right.icao));
-  });
-
-  readonly airportName = computed(
-    () => this.airports().find((airport) => airport.icao === this.shownIcao())?.name ?? '',
-  );
 
   /** The spots of the airport searched, by stand name. */
   readonly airportSpots = computed(() =>
@@ -72,13 +51,15 @@ export class ParkingSearchService {
     this.allTerminals().filter((terminal) => terminal.airport_icao === this.shownIcao()),
   );
 
-  /** The airlines that spots of the airport show, by name: the choices of the Airline list. */
+  /** The airlines at the airport's terminals and spots, by name: the choices of the Airline list. */
   readonly airportAirlines = computed<Airline[]>(() => {
     const airlines = new Map<string, Airline>();
-    for (const spot of this.airportSpots()) {
-      for (const airline of spot.shown_airlines) {
-        airlines.set(airline.code, airline);
-      }
+    const listed = [
+      ...this.airportTerminals().map((terminal) => terminal.airlines),
+      ...this.airportSpots().map((spot) => spot.shown_airlines),
+    ];
+    for (const airline of listed.flat()) {
+      airlines.set(airline.code, airline);
     }
     return [...airlines.values()].sort((left, right) => airlineLabel(left).localeCompare(airlineLabel(right)));
   });
@@ -87,6 +68,16 @@ export class ParkingSearchService {
   readonly selectedAirline = computed(() => {
     const code = this.chosenAirline();
     return this.airportAirlines().some((airline) => airline.code === code) ? code : '';
+  });
+
+  /** The terminals with the airlines to list: all of them, or only the one chosen, at the terminals it uses. */
+  readonly shownTerminals = computed<AirportTerminal[]>(() => {
+    const code = this.selectedAirline();
+    return code
+      ? this.airportTerminals()
+          .map((terminal) => ({ ...terminal, airlines: terminal.airlines.filter((airline) => airline.code === code) }))
+          .filter((terminal) => terminal.airlines.length > 0)
+      : this.airportTerminals();
   });
 
   /** The spots on the map: those of the airport, or those of the airline chosen. */
@@ -120,7 +111,7 @@ export class ParkingSearchService {
     );
   });
 
-  /** Reads the spots and terminals. Each page showing the search calls this, so changes made by staff appear. */
+  /** Reads the spots and terminals. The Airport tab calls this each time it is opened, so changes made by staff appear. */
   load(): void {
     this.request?.unsubscribe();
     this.errorMessage.set('');
@@ -144,31 +135,12 @@ export class ParkingSearchService {
     });
   }
 
-  /** Keeps the field to letters (ICAO codes have no digits or spaces), in capitals, at most 4 of them. */
-  setIcaoFromInput(input: HTMLInputElement): void {
-    const icao = input.value
-      .replace(/[^A-Za-z]/g, '')
-      .toUpperCase()
-      .slice(0, 4);
-    input.value = icao;
-    this.typedIcao.set(icao);
-  }
-
-  /** Shows the parking spots of the typed airport. */
-  search(): void {
-    const icao = this.typedIcao();
-    const isValid = ICAO_PATTERN.test(icao);
-    this.icaoError.set(isValid ? '' : 'Enter a 4-letter airport ICAO code, for example RPLL.');
-    this.shownIcao.set(isValid ? icao : '');
-    this.searchTerm.set('');
-    this.chosenAirline.set('');
-  }
-
-  /** Shows the airport chosen on the Airports page; nothing changes when it is already the one shown. */
+  /** Shows an airport (none when empty); nothing changes when it is already the one shown. */
   showAirport(icao: string): void {
     if (this.shownIcao() !== icao) {
-      this.typedIcao.set(icao);
-      this.search();
+      this.shownIcao.set(icao);
+      this.searchTerm.set('');
+      this.chosenAirline.set('');
     }
   }
 

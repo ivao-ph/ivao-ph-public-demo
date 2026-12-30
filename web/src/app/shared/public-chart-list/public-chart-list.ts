@@ -3,14 +3,14 @@ import { Component, Input, inject, signal } from '@angular/core';
 import { FileActionsComponent } from '../file-actions/file-actions';
 import { getLinkHost } from '../link-url';
 import { PopupMessageComponent } from '../popup/popup-message';
-import { CHARTS_API, PublicChart } from '../public-charts';
+import { CHARTS_API, PublicChart, chartAirportsText } from '../public-charts';
 import { PublicFileService } from '../public-file.service';
 import { buildSubmitErrorMessage } from '../submit-error-utils';
 import { formatFileSize } from '../upload-files';
 
 /**
- * The cards of some charts, each with its View and Download buttons (styles: styles-file-list.css). The Charts search
- * results and the Airports page list charts with this.
+ * The cards of some charts, each with its View and Download buttons (styles: styles-file-list.css). The Charts tab of the
+ * lounges lists charts with this.
  */
 @Component({
   selector: 'app-public-chart-list',
@@ -35,6 +35,9 @@ import { formatFileSize } from '../upload-files';
                 >
               }
             </h3>
+            @if (showAirports && airportsText(chart)) {
+              <p>{{ airportsText(chart) }}</p>
+            }
             @if (chart.description) {
               <p>{{ chart.description }}</p>
             }
@@ -82,6 +85,10 @@ export class PublicChartListComponent {
 
   @Input({ required: true }) charts: readonly PublicChart[] = [];
 
+  /** Names the airports of each chart, for a list of more than one airport. */
+  @Input() showAirports = false;
+
+  readonly airportsText = chartAirportsText;
   readonly errorMessage = signal('');
   /** The chart whose file is being fetched (its buttons are disabled meanwhile). */
   readonly busyId = signal<number | null>(null);

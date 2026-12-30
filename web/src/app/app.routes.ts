@@ -1,11 +1,12 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 import { LoginComponent } from './pages/login/login';
 import { adminRoleGuard } from './guards/admin-role.guard';
 import { authSessionGuard } from './guards/auth-session.guard';
 import { dataManagementAccessGuard } from './guards/data-management-access.guard';
-import { CHARTS_PAGE_ENABLED } from './shared/public-charts';
+import { formerAirportLink } from './shared/airport-sections/airport-views';
 
-// Public pages (no sign-in): home, members, pilots-lounge, atc-lounge, documents, airports (and its old address, charts), sceneries, live-traffic, contacts, privacy-policy, upload-file (opened from a QR code), login, login/ivao (IVAO's log-in page comes back here), forgot-password, set-password.
+// Public pages (no sign-in): home, members, pilots-lounge, atc-lounge, documents, airports, charts and sceneries (old addresses), live-traffic, contacts, privacy-policy, upload-file (opened from a QR code), login, login/ivao (IVAO's log-in page comes back here), forgot-password, set-password.
 // Signed-in pages: profile-settings (any user), data-management (+ its pages, by access code; atc-session-lookup is one of them) and the admin pages (admins).
 // Keep the public list in sync with AdminAuthService.isPublicRoute.
 export const routes: Routes = [
@@ -31,15 +32,25 @@ export const routes: Routes = [
     path: 'documents',
     loadComponent: () => import('./pages/documents/documents').then((m) => m.DocumentsComponent),
   },
-  // The Airports page. While CHARTS_PAGE_ENABLED is false, it leads to the Pilot's Lounge, which has the Charts search.
-  CHARTS_PAGE_ENABLED
-    ? { path: 'airports', loadComponent: () => import('./pages/charts/charts').then((m) => m.ChartsComponent) }
-    : { path: 'airports', redirectTo: 'pilots-lounge' },
-  // The page's address before it was renamed; the airport and the tab in an old link are kept.
-  { path: 'charts', redirectTo: CHARTS_PAGE_ENABLED ? 'airports' : 'pilots-lounge' },
+  {
+    path: 'airports',
+    loadComponent: () => import('./pages/airports/airports').then((m) => m.AirportsComponent),
+    // The page had the tabs that the Pilot's Lounge has now: a link to one of them leads there.
+    canActivate: [
+      ({ queryParams, fragment }) =>
+        !queryParams['view'] ||
+        inject(Router).createUrlTree(['/pilots-lounge'], { queryParams: formerAirportLink(queryParams, fragment) }),
+    ],
+  },
+  // Older addresses of what the Pilot's Lounge shows now.
+  {
+    path: 'charts',
+    redirectTo: ({ queryParams, fragment }) =>
+      inject(Router).createUrlTree(['/pilots-lounge'], { queryParams: formerAirportLink(queryParams, fragment) }),
+  },
   {
     path: 'sceneries',
-    loadComponent: () => import('./pages/sceneries/sceneries').then((m) => m.SceneriesComponent),
+    redirectTo: () => inject(Router).createUrlTree(['/pilots-lounge'], { queryParams: { view: 'sceneries' } }),
   },
   {
     path: 'live-traffic',

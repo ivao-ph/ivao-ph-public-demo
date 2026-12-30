@@ -91,6 +91,41 @@ svg {
   white-space: nowrap;
 }
 
+/* No airport chosen: only "No airport selected" shows. The input keeps its focus and keyboard use. */
+.airport-field--none:not(.airport-field--open) input {
+  flex: 0 0 1px;
+  width: 1px;
+  margin-right: calc(-0.6rem - 1px);
+}
+
+.airport-field--none .airport-field__name {
+  color: var(--c-slate-500);
+  font-weight: 400;
+}
+
+.airport-field__clear {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: -0.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--c-slate-500);
+}
+
+.airport-field__clear:hover {
+  background: var(--c-tint-2);
+  color: var(--c-brand-ink);
+}
+
+.airport-field__clear:focus-visible {
+  outline: 2px solid var(--c-link);
+}
+
 .airport-field__arrow {
   color: var(--c-slate-500);
   transition: transform 0.15s;
@@ -107,6 +142,8 @@ svg {
   top: calc(100% + 0.4rem);
   right: 0;
   left: 0;
+  /* The field is narrow on a phone. */
+  min-width: min(20rem, 100vw - 2.5rem);
   overflow: hidden;
   border: 1px solid var(--c-line);
   border-radius: 12px;

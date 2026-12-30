@@ -1,0 +1,71 @@
+<div class="airport-head">
+  <div class="airport-tabs" role="tablist" aria-label="Airport information" (keydown)="onTabKey($event)">
+    @for (item of views(); track item) {
+      <button
+        type="button"
+        role="tab"
+        [id]="'tab-' + item"
+        [attr.aria-selected]="view() === item"
+        [attr.aria-controls]="'panel-' + item"
+        [tabindex]="view() === item ? 0 : -1"
+        (click)="openView(item)"
+      >
+        {{ labels[item] }}
+        @if (item === 'notams') {
+          <span class="airport-tabs__count" [class.airport-tabs__count--none]="notamCount() === 0">{{
+            notamCount()
+          }}</span>
+        }
+      </button>
+    }
+  </div>
+  <app-airport-picker
+    class="airport-picker"
+    clearable
+    [icao]="icao()"
+    (chosen)="chooseAirport($event)"
+    (cleared)="chooseAirport('')"
+  />
+</div>
+
+<div role="tabpanel" [id]="'panel-' + view()" [attr.aria-labelledby]="'tab-' + view()">
+  @if (missing()) {
+    <div class="choose-airport">
+      <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z" />
+        <circle cx="12" cy="9.5" r="2.5" />
+      </svg>
+      <strong>Choose an airport to see its {{ missing() }}</strong>
+      <span>Use the Airport field above. It stays chosen on the Pilot's Lounge, ATC Lounge and Airports pages.</span>
+    </div>
+  } @else {
+    @switch (view()) {
+      @case ('sceneries') {
+        <app-scenery-list [icao]="icao()" (allRequested)="chooseAirport('')" />
+      }
+      @case ('online') {
+        <app-online-traffic [icao]="icao()" />
+      }
+      @case ('charts') {
+        <app-airport-charts [icao]="icao()" [charts]="charts()" [loadError]="chartsError()" />
+      }
+      @case ('weather') {
+        @for (station of atisStations(); track station.callsign) {
+          <section class="atis-card">
+            <h2>ATIS from IVAO: {{ station.callsign }}</h2>
+            <p>{{ station.atis.join('\n') }}</p>
+          </section>
+        }
+        <app-weather part="weather" />
+      }
+      @case ('notams') {
+        <app-weather part="notams" />
+      }
+      @case ('airport') {
+        <app-airport-tab [icao]="icao()" [returnPath]="page() + '?icao=' + icao() + '&view=airport'" />
+      }
+    }
+  }
+</div>
+
+<p class="airport-notice">For flight simulation only, not for real-world navigation.</p>

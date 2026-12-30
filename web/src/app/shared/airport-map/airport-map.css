@@ -1,92 +1,7 @@
-:host {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
-/* isolation keeps Leaflet's high z-index layers under the header menus and popups. */
-.airport-map {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border: 1px solid var(--c-line);
-  border-radius: 8px;
-}
-
-/* The page sets the height (--airport-map-height). */
-.airport-map__view {
-  height: var(--airport-map-height, 30rem);
-  background: var(--c-airport-ground);
-}
-
-.airport-map:fullscreen {
-  border: 0;
-  border-radius: 0;
-}
-
-.airport-map:fullscreen .airport-map__view {
-  height: 100vh;
-}
-
-.airport-map__tools {
-  position: absolute;
-  z-index: 1000;
-  top: 10px;
-  right: 10px;
-  display: flex;
-  gap: 0.4rem;
-}
-
-.airport-map__tools button {
-  padding: 0.45rem 0.75rem;
-  border: 1px solid var(--c-line);
-  border-radius: 3px;
-  background: var(--c-surface);
-  color: var(--c-slate-700);
-  font-size: 0.88rem;
-  font-weight: 600;
-}
-
-.airport-map__tools button[aria-pressed='true'] {
-  border-color: var(--c-brand);
-  background: var(--c-brand);
-  color: #ffffff;
-}
-
-.airport-map__legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 1.2rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--c-slate-600);
-  font-size: 0.88rem;
-}
-
-.key {
-  display: inline-block;
-  box-sizing: border-box;
-  width: 0.75rem;
-  height: 0.75rem;
-  margin-right: 0.35rem;
-  border-radius: 50%;
-  vertical-align: -1px;
-}
-
-.key--parked {
-  background: var(--c-airport-parked);
-}
-
-.key--flying,
-.key--hold {
-  background: var(--c-airport-flying);
-}
-
 .key--hold {
   width: 0.4rem;
   height: 0.4rem;
+  background: var(--c-airport-flying);
   vertical-align: 1px;
 }
 
@@ -104,11 +19,6 @@
 }
 
 /* Leaflet builds these elements itself. */
-:host ::ng-deep .leaflet-tile-pane {
-  opacity: var(--airport-tile-opacity);
-  filter: grayscale(0.6);
-}
-
 :host ::ng-deep .airport-apron {
   fill: var(--c-airport-apron);
   fill-opacity: 1;
@@ -188,48 +98,4 @@
 :host ::ng-deep .airport-middle .airport-hold,
 :host ::ng-deep .airport-no-spot-names .airport-label--spot {
   display: none;
-}
-
-:host ::ng-deep .airport-aircraft svg {
-  display: block;
-  fill: var(--c-airport-flying);
-  stroke: var(--c-surface);
-  stroke-width: 1.2;
-}
-
-:host ::ng-deep .airport-aircraft--parked svg {
-  fill: var(--c-airport-parked);
-}
-
-:host ::ng-deep .airport-aircraft span {
-  position: absolute;
-  top: 27px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 2px 4px;
-  border: 1px solid var(--c-line);
-  border-radius: 3px;
-  background: var(--c-surface);
-  color: var(--c-slate-900);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-:host ::ng-deep .airport-popup {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.2rem 0.8rem;
-  margin: 0.4rem 0 0;
-}
-
-:host ::ng-deep .airport-popup dt {
-  color: var(--c-slate-500);
-  font-weight: 400;
-}
-
-:host ::ng-deep .airport-popup dd {
-  margin: 0;
-  font-weight: 600;
 }

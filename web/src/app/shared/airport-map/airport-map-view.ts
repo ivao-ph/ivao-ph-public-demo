@@ -19,7 +19,7 @@ const CENTRE_LINE_DASHES = [30, 20];
 const FIT_PADDING: L.PointTuple = [28, 28];
 
 /**
- * An airport drawn over faded OpenStreetMap tiles, without spots or aircraft: what the map of the Airports page and the
+ * An airport drawn over faded OpenStreetMap tiles, without spots or aircraft: what the map of the lounges and the
  * parking map editor have in common. Styles: airport-map.css and leaflet-map.css.
  */
 export class AirportMapView {

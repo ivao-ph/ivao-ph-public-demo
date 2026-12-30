@@ -1,15 +1,6 @@
 <section class="home-shell">
-  <div class="form-shell home-content">
+  <div class="form-shell home-content lounge-shell">
     <app-placeholder-banner subheading="IVAO PHILIPPINES" title="Pilot's Lounge"></app-placeholder-banner>
-
-    <nav class="home-jump" aria-label="Jump to a section of the Pilot's Lounge">
-      <a href="#flight-plan" (click)="scrollToSection($event, 'flight-plan')">File a Flight Plan</a>
-      <a href="#charts" (click)="scrollToSection($event, 'charts')">Charts</a>
-      <a href="#weather" (click)="scrollToSection($event, 'weather')">Weather &amp; NOTAMs</a>
-      <a href="#airport-parking" (click)="scrollToSection($event, 'airport-parking')">Airport Parking</a>
-      <a href="#online-atc" (click)="scrollToSection($event, 'online-atc')">Online Air Traffic Controllers</a>
-      <a href="#online-pilots" (click)="scrollToSection($event, 'online-pilots')">Online Pilots</a>
-    </nav>
 
     <section class="home-section" id="flight-plan" aria-labelledby="flight-plan-title">
       <div class="home-section__header">
@@ -154,12 +145,6 @@
       </div>
     </section>
 
-    <app-chart-search></app-chart-search>
-
-    <app-weather></app-weather>
-
-    <app-parking-search></app-parking-search>
-
-    <app-online-traffic [atcFirst]="true"></app-online-traffic>
+    <app-airport-sections page="/pilots-lounge" defaultView="charts" [views]="views" />
   </div>
 </section>

@@ -1,0 +1,21 @@
+/* Added to airport-picker.css. */
+.airport-field input {
+  flex: 1 1 0;
+  text-overflow: ellipsis;
+}
+
+.airport-field--disabled,
+.airport-field--disabled input {
+  cursor: not-allowed;
+}
+
+.airport-field--disabled {
+  opacity: 0.55;
+}
+
+.airport-option__name small {
+  display: block;
+  color: var(--c-slate-500);
+  font-size: 0.78rem;
+  font-weight: 400;
+}

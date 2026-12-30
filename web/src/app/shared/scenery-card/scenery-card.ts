@@ -24,7 +24,7 @@ export interface PublicScenery extends SceneryLinks, SceneryImagePosition {
 const BLANK_IMAGE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 /**
- * The card of one scenery in a `ul.file-list`, on the Sceneries page and the Airports page:
+ * The card of one scenery in a `ul.file-list`, on the FS Sceneries tab of the Pilot's Lounge:
  * `<li appSceneryCard [scenery]="scenery"></li>`. Each button opens the site the scenery is downloaded from.
  */
 @Component({

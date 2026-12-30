@@ -20,7 +20,7 @@ export interface OnlinePilot {
   readonly onGround: boolean;
   /** The airport the pilot stands at while on the ground, or null in the air / at neither airport. */
   readonly groundAirport: string | null;
-  /** Where the map of the Live Traffic page is centred; null when no position is published. */
+  /** Where the map of the IVAO Webeye page is centred; null when no position is published. */
   readonly latitude: number | null;
   readonly longitude: number | null;
 }
@@ -32,7 +32,7 @@ interface OnlinePilotsResponse {
 
 /** One online controller, as returned by GET /api/atc/online. */
 export interface OnlineAtc {
-  /** IVAO session id for the Live Traffic link, or null when none is published. */
+  /** IVAO session id for the IVAO Webeye link, or null when none is published. */
   readonly sessionId: number | null;
   /** IVAO VID; shown when no name is known. */
   readonly vid: string;
@@ -44,7 +44,7 @@ export interface OnlineAtc {
   readonly frequency: number | null;
   readonly rating: string;
   readonly onlineSeconds: number;
-  /** Where the map of the Live Traffic page is centred; null when no position is published. */
+  /** Where the map of the IVAO Webeye page is centred; null when no position is published. */
   readonly latitude: number | null;
   readonly longitude: number | null;
 }
@@ -174,7 +174,7 @@ const ATC_UNAVAILABLE_MESSAGE =
 const PILOTS_UNAVAILABLE_MESSAGE = 'The online pilots are not available right now. Please try again in a few moments.';
 
 /**
- * The online pilots and controllers, shared by every page that shows them (Home, Pilot's Lounge, ATC Lounge) or uses them (Live Traffic), so
+ * The online pilots and controllers, shared by every page that shows them (Home, ATC Lounge) or uses them (IVAO Webeye), so
  * a list loaded on one page is the list on the others and is not fetched twice. The minute refresh runs only while at
  * least one page shows the lists (see `acquire`).
  */

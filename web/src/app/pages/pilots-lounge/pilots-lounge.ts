@@ -5,10 +5,8 @@ import { Title } from '@angular/platform-browser';
 import { SimbriefService } from '../../services/simbrief.service';
 import { PopupMessageComponent } from '../../shared/popup/popup-message';
 import { PlaceholderBannerComponent } from '../../placeholders/banner/placeholder-banner';
-import { ChartSearchComponent } from '../../shared/chart-search/chart-search';
-import { OnlineTrafficComponent } from '../../shared/online-traffic/online-traffic';
-import { ParkingSearchComponent } from '../../shared/parking-search/parking-search';
-import { WeatherComponent } from '../../shared/weather/weather';
+import { AirportSectionsComponent } from '../../shared/airport-sections/airport-sections';
+import { AirportView } from '../../shared/airport-sections/airport-views';
 
 /** Where a pilot goes to file a flight plan; both open in a new tab. */
 const SIMBRIEF_URL = 'https://dispatch.simbrief.com/options/custom';
@@ -19,21 +17,15 @@ const COPY_FAILED_MESSAGE =
 @Component({
   selector: 'app-pilots-lounge',
   standalone: true,
-  imports: [
-    CommonModule,
-    PlaceholderBannerComponent,
-    ChartSearchComponent,
-    OnlineTrafficComponent,
-    WeatherComponent,
-    ParkingSearchComponent,
-    PopupMessageComponent,
-  ],
+  imports: [CommonModule, PlaceholderBannerComponent, AirportSectionsComponent, PopupMessageComponent],
   templateUrl: './pilots-lounge.html',
   styleUrl: './pilots-lounge.css',
 })
 export class PilotsLoungeComponent {
   private readonly title = inject(Title);
   readonly simbrief = inject(SimbriefService);
+
+  readonly views: readonly AirportView[] = ['sceneries', 'charts', 'weather', 'notams', 'airport'];
 
   /** The Pilot ID / username field of "File a flight plan in IVAO" stays hidden until that button is clicked. */
   readonly ivaoFormOpen = signal(false);
@@ -92,12 +84,5 @@ export class PilotsLoungeComponent {
     (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error('No clipboard')))
       .then(() => this.copyState.set('copied'))
       .catch(() => this.copyState.set('failed'));
-  }
-
-  /** Smoothly scrolls to a section of the page (instantly for people who prefer reduced motion). */
-  scrollToSection(event: Event, sectionId: string): void {
-    event.preventDefault();
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    document.getElementById(sectionId)?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
   }
 }

@@ -1,12 +1,5 @@
 import { environment } from '../../environments/environment';
 
-/**
- * The Airports page (the map, charts, weather, NOTAMs, gates and sceneries of one airport). When set to false, /airports goes
- * to the Pilot's Lounge and the menu has no Airports link; the charts are then only found with the Charts search on the
- * Pilot's Lounge and the ATC Lounge.
- */
-export const CHARTS_PAGE_ENABLED: boolean = true;
-
 /** The public routes of the charts managed on Data Management > Charts. */
 export const CHARTS_API = `${environment.apiUrl.replace(/\/$/, '')}/charts`;
 
@@ -57,6 +50,11 @@ export function namedChartAirports(chart: ChartAirports): string[] {
     return chart.airport_icaos;
   }
   return chart.airport_icao ? [chart.airport_icao] : [];
+}
+
+/** The airports of a chart as text: their codes, or "All Philippine Airports". Empty for a chart of no airport. */
+export function chartAirportsText(chart: ChartAirports): string {
+  return chart.airport_mode === 'COUNTRY' ? ALL_PHILIPPINE_AIRPORTS_LABEL : namedChartAirports(chart).join(', ');
 }
 
 /** Whether a search for an airport finds this chart. */

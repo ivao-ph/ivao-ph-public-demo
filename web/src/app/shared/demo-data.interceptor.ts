@@ -49,9 +49,11 @@ import { AirportPosition, PHILIPPINE_AIRPORTS } from './demo-airport-positions';
  *  - `/data-management/atc-bookings...` (ATC Bookings, for who is logged in, with IVAO or as the demo user): the Cloudflare Worker of the demo
  *    reads the real bookings and posts to Discord. Until it is deployed the page shows made-up bookings and cannot send.
  *  - `/manage-integrations`: empty settings (an admin page, which the demo user cannot open).
- *  - `/pilots/online`, `/atc/online` and `/airport-traffic/:icao`: the live IVAO feed, read straight from the browser (the
+ *  - `/pilots/online`, `/atc/online`, `/airport-traffic` (the whole country) and `/airport-traffic/:icao`: the live IVAO feed, read straight from the browser (the
  *    feed allows cross-origin requests) and reshaped the way the real backend does.
  *    Who is logged in with IVAO gets the names from the Worker (`fillNames`).
+ *  - `/airport-traffic/flights/:sessionId/route`: the two airports of a flight, from `public/demo/airport-positions.txt`. IVAO
+ *    gives the path flown only with an API key, so the map draws a straight line, as the real site does without a path.
  *  - `/weather/:icao/metar`: the live METAR from VATSIM's public METAR service (it allows
  *    cross-origin requests), with the nearest airport's METAR when the airport has none.
  *  - `/weather/:icao/taf`: no live TAF: no free TAF service allows requests from a browser, and the
@@ -354,17 +356,48 @@ const NEARBY_KM = 100;
 /** The first ATIS line names the voice server, which is of no use on the website. */
 const VOICE_SERVER_LINE = /^\S+\.ivao\.aero\/\S*$/i;
 
-/** Same rules as the backend's AirportTrafficService; `fillNames` adds the names. */
-function buildAirportTraffic(feed: Whazzup, airport: AirportPosition) {
-  const aircraft = feed.pilots.flatMap((pilot) => {
+/**
+ * The corners of the Manila flight information region as [latitude, longitude], from the FIR descriptions of the ICAO
+ * Asia/Pacific air navigation plan (Table ATM I-1). Only used to tell which aircraft are in the Philippines.
+ */
+const MANILA_FIR_CORNERS: readonly (readonly [number, number])[] = [
+  [21, 117.5],
+  [21, 130],
+  [7, 130],
+  [4, 132],
+  [4, 120],
+  [7.5, 117.5],
+  [8 + 25 / 60, 116.5],
+  [10.5, 114],
+  [14.5, 114],
+  [16 + 40 / 60, 114],
+];
+
+/** Whether a position is inside the region: a line to the east crosses its border an odd number of times. */
+function isInManilaFir(latitude: number, longitude: number): boolean {
+  let isInside = false;
+  MANILA_FIR_CORNERS.forEach(([latA, lonA], index) => {
+    const [latB, lonB] = MANILA_FIR_CORNERS[(index + 1) % MANILA_FIR_CORNERS.length];
+    if (latA > latitude !== latB > latitude) {
+      const crossing = lonA + ((latitude - latA) / (latB - latA)) * (lonB - lonA);
+      if (longitude < crossing) {
+        isInside = !isInside;
+      }
+    }
+  });
+  return isInside;
+}
+
+const PHILIPPINE_CALLSIGN = /^RP[A-Z]{2}_/;
+const AIRPORT_POSITIONS_FILE = 'demo/airport-positions.txt';
+
+/** Same rules as the backend's AirportTrafficService; `fillNames` adds the names. Aircraft without a position are left out. */
+function readAircraft(feed: Whazzup) {
+  return feed.pilots.flatMap((pilot) => {
     const sessionId = finite(pilot.id);
     const latitude = finite(pilot.lastTrack?.latitude);
     const longitude = finite(pilot.lastTrack?.longitude);
     if (sessionId === null || latitude === null || longitude === null) {
-      return [];
-    }
-    const distance = distanceBetween(airport.lat, airport.lon, latitude, longitude);
-    if (distance > NEARBY_KM) {
       return [];
     }
     const altitude = finite(pilot.lastTrack?.altitude);
@@ -384,12 +417,14 @@ function buildAirportTraffic(feed: Whazzup, airport: AirportPosition) {
         altitudeFt: altitude === null ? null : Math.round(altitude),
         groundSpeedKt: groundSpeed === null ? null : Math.round(groundSpeed),
         onGround: pilot.lastTrack?.onGround === true,
-        distanceKm: Math.round(distance * 10) / 10,
       },
     ];
   });
-  const atc = feed.atcs
-    .filter(({ callsign }) => text(callsign).startsWith(`${airport.icao}_`) || text(callsign).startsWith('RPHI_'))
+}
+
+function readAtcWithAtis(feed: Whazzup, isShown: (callsign: string) => boolean) {
+  return feed.atcs
+    .filter(({ callsign }) => isShown(text(callsign)))
     .map((controller) => {
       const lines = controller.atis?.lines;
       return {
@@ -399,14 +434,48 @@ function buildAirportTraffic(feed: Whazzup, airport: AirportPosition) {
           .map((line) => line.trim())
           .filter((line) => line !== '' && !VOICE_SERVER_LINE.test(line)),
       };
-    });
+    })
+    .sort((a, b) => compareCallsigns(true, a.callsign, b.callsign));
+}
+
+/** The aircraft within 100 km of an airport, its controllers and Manila Control. */
+function buildAirportTraffic(feed: Whazzup, airport: AirportPosition) {
   return {
     icao: airport.icao,
     updatedAt: feed.updatedAt,
     ivaoLoginEnded: false,
-    aircraft: aircraft.sort((a, b) => a.distanceKm - b.distanceKm),
-    atc: atc.sort((a, b) => compareCallsigns(true, a.callsign, b.callsign)),
+    namesLoading: false,
+    aircraft: readAircraft(feed)
+      .map((item) => ({
+        ...item,
+        distanceKm: Math.round(distanceBetween(airport.lat, airport.lon, item.latitude, item.longitude) * 10) / 10,
+      }))
+      .filter((item) => item.distanceKm <= NEARBY_KM)
+      .sort((a, b) => a.distanceKm - b.distanceKm),
+    atc: readAtcWithAtis(feed, (callsign) => callsign.startsWith(`${airport.icao}_`) || callsign.startsWith('RPHI_')),
   };
+}
+
+function readCountryAircraft(feed: Whazzup) {
+  return readAircraft(feed).filter(({ latitude, longitude }) => isInManilaFir(latitude, longitude));
+}
+
+/** All aircraft in the Manila flight information region, by callsign, and all Philippine controllers. */
+function buildCountryTraffic(feed: Whazzup) {
+  return {
+    updatedAt: feed.updatedAt,
+    ivaoLoginEnded: false,
+    namesLoading: false,
+    aircraft: readCountryAircraft(feed).sort((a, b) => a.callsign.localeCompare(b.callsign)),
+    atc: readAtcWithAtis(feed, (callsign) => PHILIPPINE_CALLSIGN.test(callsign)),
+  };
+}
+
+/** Finds an airport in the lines "ICAO latitude longitude" of `airport-positions.txt`; null when it is not listed. */
+function findAirportPoint(positions: string, icao: string) {
+  const line = ICAO_PATTERN.test(icao) ? positions.split('\n').find((item) => item.startsWith(`${icao} `)) : undefined;
+  const [, latitude, longitude] = line?.split(' ') ?? [];
+  return line ? { icao, latitude: Number(latitude), longitude: Number(longitude) } : null;
 }
 
 /** Same rules as the backend's AtcService. */
@@ -1308,6 +1377,44 @@ export const demoDataInterceptor: HttpInterceptorFn = (req, next) => {
         const body = path === '/pilots/online' ? buildPilots(feed) : buildAtc(feed);
         const people = 'pilots' in body ? body.pilots : body.groups.flatMap((group) => group.controllers);
         return fillNames(people, req, next).pipe(map(() => new HttpResponse({ status: 200, body })));
+      }),
+    );
+  }
+
+  if (path === '/airport-traffic') {
+    return loadFeed(download).pipe(
+      switchMap((feed) => {
+        const body = buildCountryTraffic(feed);
+        return fillNames([...body.aircraft, ...body.atc], req, next).pipe(
+          map((ivaoLoginEnded) => new HttpResponse({ status: 200, body: { ...body, ivaoLoginEnded } })),
+        );
+      }),
+    );
+  }
+
+  const flight = path === null ? null : /^\/airport-traffic\/flights\/(\d+)\/route$/.exec(path);
+  if (flight !== null) {
+    const sessionId = Number(flight[1]);
+    return loadFeed(download).pipe(
+      switchMap((feed) => {
+        const aircraft = readCountryAircraft(feed).find((item) => item.sessionId === sessionId);
+        if (!aircraft) {
+          return throwError(
+            () =>
+              new HttpErrorResponse({
+                status: 404,
+                error: { message: 'This aircraft is no longer in the Philippines.' },
+              }),
+          );
+        }
+        return next(req.clone({ url: AIRPORT_POSITIONS_FILE, headers: new HttpHeaders(), responseType: 'text' })).pipe(
+          filter((event): event is HttpResponse<string> => event instanceof HttpResponse),
+          map(({ body }) => {
+            const departure = findAirportPoint(body ?? '', aircraft.departure);
+            const arrival = findAirportPoint(body ?? '', aircraft.arrival);
+            return new HttpResponse({ status: 200, body: { sessionId, path: [], departure, arrival } });
+          }),
+        );
       }),
     );
   }

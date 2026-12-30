@@ -15,14 +15,14 @@ export const DATA_MANAGE_PAGE_TITLES: Readonly<Record<string, PageTitleEntry>> =
     title: 'Airport Parking',
     subtitle: '',
     description:
-      "Manage the aircraft parking stands, hangars and terminal gates shown in Airport Parking on the Pilot's Lounge and ATC Lounge pages, and choose which are shown.",
+      "Manage the aircraft parking stands, hangars and terminal gates shown on the Airport tab of the Pilot's Lounge and ATC Lounge pages, and choose which are shown.",
     tabTitle: 'IVAO Philippines - Manage Airport Parking',
   },
   AIRPORT_TERMINALS: {
     title: 'Airport Terminals',
     subtitle: '',
     description:
-      "Manage the airport terminals and their airlines, shown in Airport Parking on the Pilot's Lounge and ATC Lounge pages, and choose which are shown.",
+      "Manage the airport terminals and their airlines, shown on the Airport tab of the Pilot's Lounge and ATC Lounge pages, and choose which are shown.",
     tabTitle: 'IVAO Philippines - Manage Airport Terminals',
   },
   ATC_BOOKINGS: {
@@ -43,7 +43,7 @@ export const DATA_MANAGE_PAGE_TITLES: Readonly<Record<string, PageTitleEntry>> =
     title: 'Charts',
     subtitle: '',
     description:
-      "Upload the airport charts (PDF) found by the Charts search of the Pilot's Lounge and ATC Lounge, and choose which are shown.",
+      "Upload the airport charts (PDF) shown on the Charts tab of the Pilot's Lounge and ATC Lounge pages, and choose which are shown.",
     tabTitle: 'IVAO Philippines - Manage Charts',
   },
   COUNTRIES: {
@@ -76,7 +76,7 @@ export const DATA_MANAGE_PAGE_TITLES: Readonly<Record<string, PageTitleEntry>> =
     title: 'Sceneries',
     subtitle: '',
     description:
-      'Add the airport sceneries recommended on the public Sceneries page, with the download link of each flight simulator, and choose which are shown.',
+      "Add the airport sceneries recommended on the FS Sceneries tab of the Pilot's Lounge page, with the download link of each flight simulator, and choose which are shown.",
     tabTitle: 'IVAO Philippines - Manage Sceneries',
   },
 };

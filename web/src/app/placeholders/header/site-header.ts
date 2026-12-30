@@ -5,7 +5,6 @@ import { filter } from 'rxjs';
 
 import { AdminAuthService } from '../../services/admin-auth.service';
 import { ApprovalNotificationsComponent } from '../../shared/approval-notifications/approval-notifications';
-import { CHARTS_PAGE_ENABLED } from '../../shared/public-charts';
 import { ThemeToggleComponent } from '../../shared/theme-toggle/theme-toggle';
 import { MenuCard, manageMenuCard } from '../../shared/page-titles';
 
@@ -32,8 +31,6 @@ const MANAGE_SHORTCUTS: readonly MenuCard[] = [
   styleUrl: './site-header.css',
 })
 export class SiteHeaderComponent implements AfterViewInit {
-  readonly chartsPageEnabled = CHARTS_PAGE_ENABLED;
-
   /** The forgot-password and set-password pages stay light and have no theme switch. */
   @Input() showThemeToggle = true;
 

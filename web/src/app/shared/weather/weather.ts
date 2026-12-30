@@ -2,12 +2,11 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 
 import { Notam, WeatherService } from '../../services/weather.service';
-import { PHILIPPINE_AIRPORTS } from '../philippine-airports';
 import { decodeNotam } from './notam-decoder';
 
 /**
- * The "Weather & NOTAMs" section. Pilot's Lounge and ATC Lounge both show this component; the lookup state comes from
- * the shared WeatherService, so an airport looked up on one page is shown on the other.
+ * The Weather or the NOTAMs tab of the lounges, for the airport chosen there. The state comes from the shared
+ * WeatherService, so both lounges show the same.
  */
 @Component({
   selector: 'app-weather',
@@ -29,17 +28,8 @@ import { decodeNotam } from './notam-decoder';
 export class WeatherComponent {
   private readonly weather = inject(WeatherService);
 
-  /**
-   * The Airports page chooses the airport itself and shows the weather and the NOTAMs on two tabs: 'weather' or 'notams'
-   * leaves out the heading, the search field and the other part.
-   */
-  readonly part = input<'all' | 'weather' | 'notams'>('all');
+  readonly part = input.required<'weather' | 'notams'>();
 
-  /** Suggestions for the lookup's ICAO field. */
-  readonly airports = PHILIPPINE_AIRPORTS;
-
-  readonly weatherIcao = this.weather.icao;
-  readonly weatherError = this.weather.error;
   readonly weatherShownIcao = this.weather.shownIcao;
   readonly metarCard = this.weather.metarCard;
   readonly tafCard = this.weather.tafCard;
@@ -47,7 +37,6 @@ export class WeatherComponent {
   readonly notamCard = this.weather.notamCard;
   readonly activeNotams = this.weather.activeNotams;
   readonly upcomingNotams = this.weather.upcomingNotams;
-  readonly weatherLoading = this.weather.loading;
   readonly reportsLoading = this.weather.reportsLoading;
   readonly notamsLoading = this.weather.notamsLoading;
   readonly plainEnglish = this.weather.plainEnglish;
@@ -66,14 +55,6 @@ export class WeatherComponent {
   /** The "Paste" button is offered only where the browser can read the clipboard. */
   readonly canReadClipboard = !!navigator.clipboard?.readText;
   readonly clipboardRefused = signal(false);
-
-  onWeatherIcaoInput(input: HTMLInputElement): void {
-    this.weather.setIcaoFromInput(input);
-  }
-
-  fetchWeather(): void {
-    this.weather.fetch();
-  }
 
   reloadReports(): void {
     this.weather.reloadReports();

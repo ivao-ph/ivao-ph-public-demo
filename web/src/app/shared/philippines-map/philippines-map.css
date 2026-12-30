@@ -1,0 +1,80 @@
+.key--large {
+  background: var(--c-brand-ink);
+}
+
+.key--small {
+  border: 2px solid var(--c-brand-ink);
+}
+
+.key--line {
+  width: 1.5rem;
+  height: 0;
+  border-top: 3px solid var(--c-link);
+  border-radius: 0;
+  vertical-align: 4px;
+}
+
+.key--dashed {
+  border-top-style: dashed;
+}
+
+/* Leaflet builds these elements itself. */
+:host ::ng-deep .country-airport i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--c-brand-ink);
+  border-radius: 50%;
+  background: var(--c-surface);
+  transform: translate(-50%, -50%);
+}
+
+:host ::ng-deep .country-airport--large i {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--c-surface);
+  background: var(--c-brand-ink);
+}
+
+:host ::ng-deep .country-airport--chosen i {
+  width: 17px;
+  height: 17px;
+  border: 2.5px solid var(--c-brand-ink);
+  background: var(--c-ph-gold);
+}
+
+:host ::ng-deep .country-airport span {
+  position: absolute;
+  top: 50%;
+  left: 19px;
+  transform: translateY(-50%);
+  color: var(--c-slate-900);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow:
+    0 0 3px var(--c-surface),
+    0 0 3px var(--c-surface),
+    0 0 3px var(--c-surface);
+}
+
+:host ::ng-deep .country-far .country-airport:not(.country-airport--large, .country-airport--chosen) span {
+  display: none;
+}
+
+:host ::ng-deep .route-line {
+  stroke: var(--c-link);
+}
+
+:host ::ng-deep .route-line--case {
+  stroke: var(--c-surface);
+}
+
+:host ::ng-deep .country-popup a {
+  display: block;
+  margin-top: 0.4rem;
+  font-weight: 600;
+}

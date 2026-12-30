@@ -31,18 +31,11 @@
 
     <nav *ngIf="!compact()" id="site-nav" class="site-nav" [class.site-nav--open]="menuOpen()" aria-label="Main menu">
       <a routerLink="/home" routerLinkActive="site-nav__link--active" class="site-nav__link">Home</a>
-      <a
-        *ngIf="chartsPageEnabled"
-        routerLink="/airports"
-        routerLinkActive="site-nav__link--active"
-        class="site-nav__link"
-        >Airports</a
-      >
+      <a routerLink="/airports" routerLinkActive="site-nav__link--active" class="site-nav__link">Airports</a>
       <a routerLink="/pilots-lounge" routerLinkActive="site-nav__link--active" class="site-nav__link">Pilot's Lounge</a>
       <a routerLink="/atc-lounge" routerLinkActive="site-nav__link--active" class="site-nav__link">ATC Lounge</a>
-      <a routerLink="/sceneries" routerLinkActive="site-nav__link--active" class="site-nav__link">Sceneries</a>
       <a routerLink="/documents" routerLinkActive="site-nav__link--active" class="site-nav__link">Documents</a>
-      <a routerLink="/live-traffic" routerLinkActive="site-nav__link--active" class="site-nav__link">Live Traffic</a>
+      <a routerLink="/live-traffic" routerLinkActive="site-nav__link--active" class="site-nav__link">IVAO Webeye</a>
 
       <div class="site-dropdown">
         <button
@@ -104,11 +97,7 @@
           *ngIf="compactMenuOpen()"
         >
           <a routerLink="/home" routerLinkActive="site-dropdown__item--active" class="site-dropdown__item">Home</a>
-          <a
-            *ngIf="chartsPageEnabled"
-            routerLink="/airports"
-            routerLinkActive="site-dropdown__item--active"
-            class="site-dropdown__item"
+          <a routerLink="/airports" routerLinkActive="site-dropdown__item--active" class="site-dropdown__item"
             >Airports</a
           >
           <a routerLink="/pilots-lounge" routerLinkActive="site-dropdown__item--active" class="site-dropdown__item"
@@ -117,14 +106,11 @@
           <a routerLink="/atc-lounge" routerLinkActive="site-dropdown__item--active" class="site-dropdown__item"
             >ATC Lounge</a
           >
-          <a routerLink="/sceneries" routerLinkActive="site-dropdown__item--active" class="site-dropdown__item"
-            >Sceneries</a
-          >
           <a routerLink="/documents" routerLinkActive="site-dropdown__item--active" class="site-dropdown__item"
             >Documents</a
           >
           <a routerLink="/live-traffic" routerLinkActive="site-dropdown__item--active" class="site-dropdown__item"
-            >Live Traffic</a
+            >IVAO Webeye</a
           >
           <a routerLink="/members" routerLinkActive="site-dropdown__item--active" class="site-dropdown__item"
             >Members</a

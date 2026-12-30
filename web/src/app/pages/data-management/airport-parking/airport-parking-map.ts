@@ -49,6 +49,7 @@ export type BulkChange = { is_active: boolean } | { terminal_name: string };
   templateUrl: './airport-parking-map.html',
   styleUrls: [
     '../../../shared/leaflet-map.css',
+    '../../../shared/map-frame.css',
     '../../../shared/airport-map/airport-map.css',
     './airport-parking-map.css',
   ],

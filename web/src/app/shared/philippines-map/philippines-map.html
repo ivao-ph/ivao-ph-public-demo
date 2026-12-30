@@ -1,0 +1,21 @@
+<div class="airport-map" #box>
+  <div #host class="airport-map__view" role="region" aria-label="Map of the Philippine airports"></div>
+  <div class="airport-map__tools">
+    <button type="button" [attr.aria-pressed]="showAircraft()" (click)="showAircraft.set(!showAircraft())">
+      Aircraft
+    </button>
+    @if (canGoFullScreen) {
+      <button type="button" (click)="toggleFullScreen()">
+        {{ isFullScreen() ? 'Exit full screen' : 'Full screen' }}
+      </button>
+    }
+  </div>
+</div>
+<ul class="airport-map__legend" aria-label="Map legend">
+  <li><span class="key key--large"></span>International airport</li>
+  <li><span class="key key--small"></span>Other airport</li>
+  <li><span class="key key--flying"></span>Aircraft flying</li>
+  <li><span class="key key--parked"></span>Aircraft on the ground</li>
+  <li><span class="key key--line"></span>Path flown</li>
+  <li><span class="key key--line key--dashed"></span>Direct line, not the filed route</li>
+</ul>

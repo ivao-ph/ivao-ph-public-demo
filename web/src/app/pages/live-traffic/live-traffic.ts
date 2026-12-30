@@ -13,7 +13,7 @@ interface MapView {
 }
 
 /**
- * The Live Traffic page: IVAO Webeye's map below the site header. The "Track" icons of the online lists open it with
+ * The IVAO Webeye page: Webeye's map below the site header. The "Track" icons of the online lists open it with
  * ?callsign= (a pilot) or ?atcId= (a controller's IVAO session id); the map is then centred on the position in that list.
  */
 @Component({
@@ -66,7 +66,7 @@ export class LiveTrafficComponent {
   readonly top = signal(0);
 
   constructor() {
-    inject(Title).setTitle('IVAO Philippines - Live Traffic');
+    inject(Title).setTitle('IVAO Philippines - IVAO Webeye');
     inject(DestroyRef).onDestroy(this.traffic.acquire());
     afterNextRender(() => this.measureTop());
   }

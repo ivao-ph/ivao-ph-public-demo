@@ -1,0 +1,109 @@
+<section class="page-shell">
+  <div class="form-shell airport-page">
+    <div class="airport-head">
+      <h1>Philippine Airports</h1>
+      <app-airport-picker
+        class="airport-picker"
+        clearable
+        [icao]="icao()"
+        (chosen)="chooseAirport($event)"
+        (cleared)="chooseAirport('')"
+      />
+    </div>
+
+    <div class="map-panel">
+      <div class="map-panel__map">
+        <app-philippines-map
+          [aircraft]="aircraft()"
+          [icao]="icao()"
+          [flight]="flight()"
+          [route]="flightRoute()"
+          (airportChosen)="chooseAirport($event)"
+          (flightChosen)="chooseFlight($event)"
+        />
+      </div>
+
+      <div class="map-panel__lists">
+        <section class="live-card live-card--atc">
+          <h2>Online ATC</h2>
+          @if (atc().length > 0) {
+            <div class="live-card__scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Callsign</th>
+                    <th>Frequency</th>
+                    <th>Name/VID</th>
+                    <th>Online</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (controller of atc(); track controller.callsign) {
+                    <tr>
+                      <td>{{ controller.callsign }}</td>
+                      <td>{{ controller.frequency?.toFixed(3) ?? '-' }}</td>
+                      <td class="live-card__name">{{ controller.name || controller.vid }}</td>
+                      <td>{{ formatOnlineTime(controller.onlineSeconds) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p>{{ traffic() ? 'No Philippine controller is online.' : trafficError() || 'Loading...' }}</p>
+          }
+        </section>
+
+        <section class="live-card live-card--aircraft">
+          <h2>Aircraft in the Philippines</h2>
+          @if (aircraft().length > 0) {
+            <div class="live-card__scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Callsign</th>
+                    <th>Type</th>
+                    <th>From - To</th>
+                    <th>Altitude</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (item of aircraft(); track item.sessionId) {
+                    <tr [class.is-shown]="item.sessionId === flight()">
+                      <td>
+                        <button
+                          type="button"
+                          title="Show its route on the map"
+                          [attr.aria-pressed]="item.sessionId === flight()"
+                          (click)="chooseFlight(item.sessionId === flight() ? null : item.sessionId)"
+                        >
+                          {{ item.callsign }}
+                        </button>
+                      </td>
+                      <td>{{ item.aircraft || '-' }}</td>
+                      <td>{{ route(item) }}</td>
+                      <td>{{ altitude(item) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p>
+              {{ traffic() ? 'No IVAO aircraft is in the Philippines right now.' : trafficError() || 'Loading...' }}
+            </p>
+          }
+        </section>
+      </div>
+
+      <app-live-traffic-note
+        class="map-panel__note"
+        text="Updated every 30 seconds from IVAO. Click a callsign to show its route."
+        [returnPath]="returnPath()"
+        [pageError]="routeError()"
+      />
+    </div>
+
+    <p class="airport-notice">For flight simulation only, not for real-world navigation.</p>
+  </div>
+</section>

@@ -1,0 +1,91 @@
+/* The frame, buttons and legend of the airport map and the Philippines map. */
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+/* isolation keeps Leaflet's high z-index layers under the header menus and popups. */
+.airport-map {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+}
+
+/* The page sets the height (--airport-map-height). */
+.airport-map__view {
+  height: var(--airport-map-height, 30rem);
+  background: var(--c-airport-ground);
+}
+
+.airport-map:fullscreen {
+  border: 0;
+  border-radius: 0;
+}
+
+.airport-map:fullscreen .airport-map__view {
+  height: 100vh;
+}
+
+.airport-map__tools {
+  position: absolute;
+  z-index: 1000;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.airport-map__tools button {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--c-line);
+  border-radius: 3px;
+  background: var(--c-surface);
+  color: var(--c-slate-700);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.airport-map__tools button[aria-pressed='true'] {
+  border-color: var(--c-brand);
+  background: var(--c-brand);
+  color: #ffffff;
+}
+
+.airport-map__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--c-slate-600);
+  font-size: 0.88rem;
+}
+
+.key {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  vertical-align: -1px;
+}
+
+.key--parked {
+  background: var(--c-airport-parked);
+}
+
+.key--flying {
+  background: var(--c-airport-flying);
+}
+
+/* Leaflet builds these elements itself. */
+:host ::ng-deep .leaflet-tile-pane {
+  opacity: var(--airport-tile-opacity);
+  filter: grayscale(0.6);
+}

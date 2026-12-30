@@ -33,7 +33,7 @@ import { Title } from '@angular/platform-browser';
           <li>Spiel message: How to apply as ATC / rooster</li>
         </ul>
 
-        <h2>Live Traffic tab</h2>
+        <h2>IVAO Webeye tab</h2>
         <ul>
           <li>Opening another traffic track will close or update the opened tab</li>
           <li>Aircraft track for the past 24 hours using VID or Callsign</li>

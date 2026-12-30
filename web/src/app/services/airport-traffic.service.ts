@@ -7,8 +7,8 @@ import { buildSubmitErrorMessage } from '../shared/submit-error-utils';
 import { AdminAuthService } from './admin-auth.service';
 import { OnlineAtc } from './online-traffic.service';
 
-/** An aircraft within 100 km of the airport, as returned by GET /api/airport-traffic/:icao. */
-export interface NearbyAircraft {
+/** An aircraft on the map, as returned by GET /api/airport-traffic. */
+export interface LiveAircraft {
   /** The IVAO session: the same for as long as the pilot is connected. */
   readonly sessionId: number;
   readonly vid: string;
@@ -25,7 +25,6 @@ export interface NearbyAircraft {
   readonly altitudeFt: number | null;
   readonly groundSpeedKt: number | null;
   readonly onGround: boolean;
-  readonly distanceKm: number;
 }
 
 export interface AirportAtc extends OnlineAtc {
@@ -33,44 +32,49 @@ export interface AirportAtc extends OnlineAtc {
   readonly atis: readonly string[];
 }
 
-export interface AirportTraffic {
-  readonly icao: string;
+export interface LiveTraffic {
   readonly updatedAt: string;
   /** The viewer logged in with IVAO, but has to do so again before IVAO gives names. */
   readonly ivaoLoginEnded: boolean;
-  readonly aircraft: readonly NearbyAircraft[];
+  /** Some names are still on their way from IVAO. */
+  readonly namesLoading: boolean;
+  readonly aircraft: readonly LiveAircraft[];
   readonly atc: readonly AirportAtc[];
 }
 
 /** "RPLL - RPVM", or "-" without a flight plan. */
-export function flightRoute({ departure, arrival }: NearbyAircraft): string {
+export function flightRoute({ departure, arrival }: LiveAircraft): string {
   return departure || arrival ? `${departure || '?'} - ${arrival || '?'}` : '-';
 }
 
-const AIRPORT_TRAFFIC_API = `${environment.apiUrl.replace(/\/$/, '')}/airport-traffic`;
+export const AIRPORT_TRAFFIC_API = `${environment.apiUrl.replace(/\/$/, '')}/airport-traffic`;
 const REFRESH_MS = 30 * 1000;
 /** How often it looks whether a refresh is due: after a look at another browser tab the next one is not on the beat. */
 const CHECK_MS = 5 * 1000;
 const UNAVAILABLE_MESSAGE = 'The live IVAO traffic is not available right now. It is tried again every 30 seconds.';
 
-/** The live IVAO traffic of the airport on the Airports page. Loaded only between `watch` and `stop`. */
+/**
+ * The live IVAO traffic within 100 km of an airport (the lounges) or of the whole Philippines (the Airports page). Loaded
+ * only between `watch` and `stop`.
+ */
 @Injectable({ providedIn: 'root' })
 export class AirportTrafficService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AdminAuthService);
 
-  /** Null until the first answer for an airport; the last answer stays while a refresh fails. */
-  readonly traffic = signal<AirportTraffic | null>(null);
+  /** Null until the first answer for what is watched; the last answer stays while a refresh fails. */
+  readonly traffic = signal<LiveTraffic | null>(null);
   readonly error = signal('');
 
-  private icao = '';
+  /** An airport's code, empty for the whole country; null before the first use. */
+  private icao: string | null = null;
   private timer: ReturnType<typeof setInterval> | undefined;
   private request?: Subscription;
   private lastLoadAt = 0;
   private readonly onVisible = (): void => this.loadIfDue();
 
-  /** Follows one airport, in place of the one before. */
-  watch(icao: string): void {
+  /** Follows an airport, or the whole country without one, in place of what was followed before. */
+  watch(icao = ''): void {
     if (icao !== this.icao) {
       this.request?.unsubscribe();
       this.icao = icao;
@@ -101,7 +105,7 @@ export class AirportTrafficService {
     this.lastLoadAt = Date.now();
     this.request?.unsubscribe();
     this.request = this.http
-      .get<AirportTraffic>(`${AIRPORT_TRAFFIC_API}/${this.icao}`, {
+      .get<LiveTraffic>(this.icao ? `${AIRPORT_TRAFFIC_API}/${this.icao}` : AIRPORT_TRAFFIC_API, {
         // The log-in is sent along because the names are only for someone logged in.
         headers: this.auth.getAdminApiHeaders(),
       })
@@ -109,6 +113,10 @@ export class AirportTrafficService {
         next: (traffic) => {
           this.traffic.set(traffic);
           this.error.set('');
+          if (traffic.namesLoading) {
+            // The next check loads again, so the names do not wait for the next refresh.
+            this.lastLoadAt = 0;
+          }
         },
         error: (error: HttpErrorResponse) =>
           this.error.set(

@@ -505,7 +505,7 @@ export class AdminAuthService {
       '/atc-lounge',
       '/documents',
       '/airports',
-      '/charts', // the old address of /airports
+      '/charts', // charts and sceneries: old addresses of what the Pilot's Lounge shows
       '/sceneries',
       '/live-traffic',
       '/contacts',

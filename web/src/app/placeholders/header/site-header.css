@@ -139,7 +139,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  max-width: 14rem;
+  max-width: 12rem;
   padding: 0.45rem 0.75rem;
   border: 1px solid var(--c-line-soft);
   border-radius: 8px;
@@ -383,6 +383,26 @@
 @media (max-width: 420px) {
   .site-user {
     max-width: 8.5rem;
+  }
+}
+
+/* The menu keeps its one row: when room runs out, the member's name is cut off sooner instead of the menu wrapping. */
+@media (min-width: 1011px) {
+  .site-nav {
+    flex-shrink: 0;
+  }
+
+  .site-actions {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  .site-actions > .site-dropdown {
+    min-width: 0;
+  }
+
+  .site-user {
+    max-width: min(12rem, 100%);
   }
 }
 

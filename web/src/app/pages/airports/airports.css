@@ -1,0 +1,162 @@
+.airport-page {
+  /* What stands above the map: the site header and the airport field. The map fills the rest of the window. */
+  --airport-map-height: clamp(24rem, 100vh - 13.5rem, 46rem);
+
+  width: min(var(--form-shell-width-medium), 100%);
+  padding-top: 1.25rem;
+}
+
+.airport-head h1 {
+  flex: 0 0 auto;
+  margin: 0 0 0.5rem;
+  color: var(--c-brand-ink);
+  font-size: 1.35rem;
+}
+
+.map-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.map-panel__lists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.live-card {
+  min-width: 0;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--c-line-soft);
+  border-radius: 12px;
+  background: var(--c-surface);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+}
+
+.live-card h2 {
+  margin: 0 0 0.7rem;
+  color: var(--c-slate-900);
+  font-size: 1.15rem;
+}
+
+.live-card p {
+  margin: 0;
+  color: var(--c-slate-600);
+}
+
+.live-card__scroll {
+  overflow: auto;
+}
+
+.live-card table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.live-card th,
+.live-card td {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--c-line-soft);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.live-card th {
+  position: sticky;
+  top: 0;
+  background: var(--c-surface);
+  color: var(--c-slate-600);
+  font-size: 0.82rem;
+}
+
+.live-card td.live-card__name {
+  white-space: normal;
+}
+
+.live-card tr.is-shown td {
+  background: var(--c-tint-2);
+}
+
+.live-card td button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--c-link);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+@media (max-width: 900px) {
+  .airport-page {
+    --airport-map-height: 62vh;
+
+    padding-inline: 0;
+  }
+
+  .map-panel__lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 720p and wider: the lists on the left and the map on the right, wider than the other pages. */
+@media (min-width: 1200px) {
+  .airport-head,
+  .map-panel,
+  .airport-notice {
+    margin-inline: calc(50% - min(50vw - 2rem, 55rem));
+  }
+
+  .map-panel {
+    grid-template-columns: 23rem minmax(0, 1fr);
+  }
+
+  .map-panel__map {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+
+  .map-panel__lists {
+    display: flex;
+    flex-direction: column;
+    grid-area: 1 / 1;
+    height: calc(var(--airport-map-height) + 2px);
+  }
+
+  .map-panel__note {
+    grid-area: 2 / 1;
+    margin-top: -0.75rem;
+  }
+
+  .map-panel .live-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .live-card--atc {
+    flex: 0 1 auto;
+    max-height: 50%;
+  }
+
+  .live-card--aircraft {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+}
+
+/* 1080p and wider (also at 125% Windows scaling): room for wider lists and a taller map. */
+@media (min-width: 1500px) {
+  .airport-page {
+    --airport-map-height: clamp(30rem, 100vh - 13.5rem, 62rem);
+  }
+
+  .map-panel {
+    grid-template-columns: 26rem minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .airport-head h1 {
+    flex-basis: 100%;
+  }
+}

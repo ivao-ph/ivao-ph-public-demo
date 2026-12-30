@@ -1,7 +1,18 @@
-/* Sections shared by the Home, Pilot's Lounge, ATC Lounge and Airports pages: section headings, online tables, the weather, charts and parking lookups. Colors come from the theme tokens. */
+/* Sections shared by the Home, Pilot's Lounge and ATC Lounge pages: section headings, online tables, the weather and the airport tabs. Colors come from the theme tokens. */
 .home-content {
   font-family: 'IVAO Sans', inherit, sans-serif;
   color: var(--c-slate-800);
+}
+
+/* The lounges are wider than Home, with room for a map beside a list. The banner's text starts where the page does. */
+.form-shell.lounge-shell {
+  width: min(var(--form-shell-width-medium), 100%);
+}
+
+@media (min-width: 901px) {
+  .lounge-shell app-placeholder-banner .banner-content {
+    max-width: min(var(--form-shell-width-medium) - 3rem, 100vw - 5.5rem);
+  }
 }
 
 .home-section {
@@ -76,7 +87,7 @@
   font-weight: 600;
 }
 
-/* METAR and TAF lookup */
+/* A field with its button beside it (the SimBrief lookup) */
 .weather-form {
   display: flex;
   align-items: flex-start;
@@ -92,14 +103,6 @@
 .weather-form .weather-form__button {
   height: 58px;
   margin: 0;
-}
-
-/* The weather lookup's button, with "Reload weather" at the far end of the same row */
-.weather-form__actions {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  gap: 0.75rem;
 }
 
 .weather-status:not(:empty) {
@@ -223,7 +226,7 @@
   margin-bottom: 1rem;
 }
 
-/* Small borderless buttons: "Reload weather" in the lookup row, the others in the NOTAM card's heading */
+/* Small borderless buttons: "Reload weather" above the reports, the others in the NOTAM card's heading */
 .weather-link-btn {
   display: inline-flex;
   align-items: center;
@@ -261,10 +264,6 @@
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.weather-link-btn--end {
-  margin-left: auto;
 }
 
 /* "Plain English" switch and the buttons beside it */
@@ -347,20 +346,6 @@
 @media (max-width: 600px) {
   .home-section h2 {
     font-size: 1.35rem;
-  }
-
-  /* Only the icon, so "Reload weather" fits beside the lookup button */
-  .weather-link-btn--end {
-    padding: 0.4rem;
-  }
-
-  .weather-link-btn--end .weather-link-btn__text {
-    display: none;
-  }
-
-  .weather-link-btn--end svg {
-    width: 1.35rem;
-    height: 1.35rem;
   }
 }
 
