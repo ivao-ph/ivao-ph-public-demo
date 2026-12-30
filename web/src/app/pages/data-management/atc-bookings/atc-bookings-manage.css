@@ -54,6 +54,13 @@
   color: inherit;
 }
 
+.bookings-preview__flag {
+  width: 1.25em;
+  height: 0.85em;
+  border-radius: 2px;
+  vertical-align: -0.08em;
+}
+
 .bookings-preview__foot {
   margin-top: 0.9rem;
   color: var(--c-slate-500);

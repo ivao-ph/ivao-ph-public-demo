@@ -1014,14 +1014,13 @@ function sampleBookingsResponse(method: string, action: string, params: URLSearc
     return ok({
       message: {
         title: days === 1 ? 'ATC Bookings Today' : `ATC Bookings: Next ${days} Days`,
-        period: 'Sample',
         days: [
           {
             label: 'Sample day',
             entries: SAMPLE_BOOKINGS.slice(1, 3).map(([position, name, frequency, controller, vid, , , , type]) => ({
               position,
               station: `${name} · ${frequency.toFixed(3)}`,
-              times: '1200Z-1400Z | 20:00-22:00 PHT',
+              times: '1200Z-1400Z | 08:00 PM-10:00 PM PHT',
               controller: `${controller} (${vid})`,
               type: type === 'training' ? 'Training' : '',
             })),

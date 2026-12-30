@@ -197,10 +197,7 @@
             [attr.aria-busy]="isPreviewLoading()"
           >
             @if (preview()?.message; as message) {
-              <div class="bookings-preview__title">🎧 {{ message.title }}</div>
-              <p>
-                <b>{{ message.period }}</b>
-              </p>
+              <div class="bookings-preview__title">📡 {{ message.title }}</div>
               @for (day of message.days; track day.label) {
                 <p class="bookings-preview__day">
                   📅 <b>{{ day.label }}</b>
@@ -211,7 +208,15 @@
                     @if (entry.type) {
                       · <b>{{ entry.type }}</b>
                     }
-                    <br />🕒 {{ entry.times.replace('|', '•') }}<br />👤 {{ entry.controller }}
+                    <br />🕒 {{ entry.times.split(' | ')[0] }}<br />
+                    <!-- Drawn, because Windows shows the flag emoji of the Discord post as the letters "PH". -->
+                    <svg class="bookings-preview__flag" viewBox="0 0 36 24" aria-hidden="true">
+                      <path fill="#0038a8" d="M0 0h36v12H0z" />
+                      <path fill="#ce1126" d="M0 12h36v12H0z" />
+                      <path fill="#fff" d="M0 0l20 12L0 24z" />
+                      <circle cx="7" cy="12" r="3" fill="#fcd116" />
+                    </svg>
+                    {{ entry.times.split(' | ')[1] }}<br />👤 {{ entry.controller }}
                   </p>
                 }
               } @empty {

@@ -39,7 +39,6 @@ interface BookingsResponse {
 interface DiscordPreview {
   message: {
     title: string;
-    period: string;
     days: {
       label: string;
       entries: { position: string; station: string; times: string; controller: string; type: string }[];
