@@ -139,6 +139,11 @@ export class LoginComponent {
     }
   }
 
+  /** Demo only: logs in as the made-up user. */
+  tryDemo(): void {
+    this.authService.login('', '').subscribe(() => void this.router.navigate(['/home']));
+  }
+
   private submitAdmin(): void {
     if (!this.isPasswordShown) {
       this.isPasswordShown = true;

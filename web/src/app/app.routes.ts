@@ -84,6 +84,7 @@ export const routes: Routes = [
     path: 'atc-session-lookup',
     loadComponent: () =>
       import('./pages/atc-session-lookup/atc-session-lookup').then((m) => m.AtcSessionLookupComponent),
+    canActivate: [dataManagementAccessGuard],
     data: { manageCode: 'ATC_SESSIONS' },
   },
 

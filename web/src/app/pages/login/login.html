@@ -70,12 +70,20 @@
 
       <div class="login-actions">
         <button type="submit" class="login-submit-button" [disabled]="isLoading">
-          {{ isPasswordShown ? 'Log In' : 'Continue' }}
+          {{ isPasswordShown ? 'Log In' : 'Log in with IVAO' }}
         </button>
 
         <p class="login-hint" *ngIf="!isPasswordShown">
           You log in on IVAO's own page. This website never sees your IVAO password.
         </p>
+
+        <div class="login-demo">
+          <span>No IVAO account?</span>
+          <button type="button" class="universal-button universal-button--edit" [disabled]="isLoading" (click)="tryDemo()">
+            Try the Demo
+          </button>
+          <small>You get a made-up user, without the ATC Session Lookup.</small>
+        </div>
       </div>
 
       <app-popup-message

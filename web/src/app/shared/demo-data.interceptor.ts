@@ -1,4 +1,12 @@
-import { HttpErrorResponse, HttpEvent, HttpHeaders, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpEvent,
+  HttpHandlerFn,
+  HttpHeaders,
+  HttpInterceptorFn,
+  HttpRequest,
+  HttpResponse,
+} from '@angular/common/http';
 import { Observable, catchError, filter, forkJoin, from, map, of, shareReplay, switchMap, throwError } from 'rxjs';
 
 import { environment } from '../../environments/environment';
@@ -21,12 +29,11 @@ import { AirportPosition, PHILIPPINE_AIRPORTS } from './demo-airport-positions';
  *  - `/event-approvals`: the demo user is shown as an event approver, with dummy notifications from
  *    `public/demo/event-approvals.json`. Approve and Dismiss only remove the notification until the page
  *    is reloaded.
- *  - `/atc-lookup` (ATC Session Lookup, open to guests in the demo): the live session of a controller who is online
- *    now, from the same IVAO feed as below. Names, member dates and past sessions need a secret IVAO key, so only the
- *    dummy VIDs of `public/demo/atc-lookup.json` have them.
- *  - `/atc-lookup/sessions` (the table of ATC Session Lookup, also open to guests): the Cloudflare Worker of the demo reads
- *    the real sessions from IVAO. While it is not connected the page shows made-up sessions.
- *  - `/data-management/atc-bookings...` (ATC Bookings, for anyone who presses Log In): the Cloudflare Worker of the demo
+ *  - `/admin-auth/ivao/...`: the real log-in with IVAO, answered by the Cloudflare Worker of the demo, which keeps the
+ *    IVAO tokens; this site only gets a random session id.
+ *  - `/atc-lookup...` (ATC Session Lookup, only for who is logged in with IVAO): the Worker asks IVAO. While it is not
+ *    connected the page shows made-up sessions, and the dummy VIDs of `public/demo/atc-lookup.json`.
+ *  - `/data-management/atc-bookings...` (ATC Bookings, for who is logged in, with IVAO or as the demo user): the Cloudflare Worker of the demo
  *    reads the real bookings and posts to Discord. Until it is deployed the page shows made-up bookings and cannot send.
  *  - `/manage-integrations`: empty settings (an admin page, which the demo user cannot open).
  *  - `/pilots/online`, `/atc/online` and `/airport-traffic/:icao`: the live IVAO feed, read straight from the browser (the
@@ -37,7 +44,7 @@ import { AirportPosition, PHILIPPINE_AIRPORTS } from './demo-airport-positions';
  *    real backend's source (aviationweather.gov) does not, so the card says so.
  *  - `/weather/:icao/model`: the live ECMWF model data from Open-Meteo (it allows cross-origin
  *    requests), as the real backend does.
- *  - `/admin-auth/login|ivao|session|profile|profile/photo`: a dummy account, so ATC Bookings and Profile Settings (and
+ *  - `/admin-auth/login|session|profile|profile/photo`: a dummy account ("Try the Demo" on the Log In page), so ATC Bookings and Profile Settings (and
  *    the profile photo) can be tried (see `demoAccountResponse`).
  *  - `/weather/:icao/notam`: a snapshot of the CAAP AIS NOTAMs in `public/demo/notams.json` (the
  *    service does not allow requests from a browser). `web/scripts/fetch-demo-notams.mjs` refreshes
@@ -784,17 +791,32 @@ function dataUrlToBlob(dataUrl: string): Blob {
 }
 
 /**
- * Demo account (so Profile Settings can be opened): there is no backend, so pressing Log In with any VID
- * logs in as a dummy non-admin user with the ATC Bookings and ATC Session Lookup access (IVAO's log-in page is skipped), and the profile page saves into the session that is kept in this
- * browser's localStorage. Nothing is sent anywhere.
+ * Demo account (so Profile Settings can be opened without an IVAO account): "Try the Demo" logs in as a dummy non-admin
+ * user with the ATC Bookings access. Who logs in with IVAO gets their own VID and name, and the ATC Session Lookup too.
+ * For both, the profile page saves into the session that is kept in this browser's localStorage.
  */
 const DEMO_SESSION_HOURS = 12;
 const DEMO_VID = '100211';
 const DEMO_THEMES: readonly string[] = ['light', 'dark', 'system'];
 const DEMO_NAME_FIELDS = ['nickname', 'first_name', 'middle_name', 'last_name', 'suffix'] as const;
 
-/** The data management pages of the demo that work without a backend. */
-const DEMO_DATA_CODES = ['ATC_BOOKINGS', 'ATC_SESSIONS'];
+/** The session token of the dummy account; any other token is a session id of the Worker (logged in with IVAO). */
+const DEMO_TOKEN = 'demo-session';
+
+/** The session id of who is logged in with IVAO; null for everybody else. */
+function readIvaoSession(): string | null {
+  try {
+    const token = JSON.parse(localStorage.getItem(environment.sessionStorageKey) || 'null')?.token;
+    return typeof token === 'string' && token !== '' && token !== DEMO_TOKEN ? token : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The data management pages somebody may open. The Worker checks the log-in again before it answers. */
+function demoDataCodes(isIvaoLogin: boolean): string[] {
+  return isIvaoLogin || ATC_LOOKUP_WORKER_URL === '' ? ['ATC_BOOKINGS', 'ATC_SESSIONS'] : ['ATC_BOOKINGS'];
+}
 
 function demoUser(loginVid: string): Record<string, unknown> {
   return {
@@ -806,7 +828,7 @@ function demoUser(loginVid: string): Record<string, unknown> {
     suffix: null,
     is_admin: false,
     manage_all_data: false,
-    manage_data_codes: DEMO_DATA_CODES,
+    manage_data_codes: demoDataCodes(false),
     is_event_approver: false,
     can_edit_events_on_approval: false,
     ui_theme: 'light',
@@ -823,6 +845,58 @@ function readDemoSessionUser(): Record<string, unknown> | null {
   }
 }
 
+interface IvaoLoginAnswer {
+  token: string;
+  expires_at: string;
+  server_time: string;
+  vid: string;
+  first_name: string | null;
+  last_name: string | null;
+}
+
+/** The log-in with IVAO and its log-out, by the Worker; null for any other call. */
+function ivaoLoginResponse(
+  req: HttpRequest<unknown>,
+  next: HttpHandlerFn,
+  path: string,
+): Observable<HttpEvent<unknown>> | null {
+  if (ATC_LOOKUP_WORKER_URL === '' || req.method !== 'POST') {
+    return null;
+  }
+  const ask = (action: string, headers = new HttpHeaders()) =>
+    next(req.clone({ url: `${ATC_LOOKUP_WORKER_URL}/ivao/${action}`, headers }));
+
+  if (path === '/admin-auth/ivao/start') {
+    return ask('start');
+  }
+  if (path === '/admin-auth/ivao/login') {
+    return ask('login').pipe(
+      map((event) => {
+        if (!(event instanceof HttpResponse)) {
+          return event;
+        }
+        const { vid, first_name, last_name, ...session } = event.body as IvaoLoginAnswer;
+        const user = {
+          ...demoUser(vid),
+          nickname: null,
+          first_name,
+          middle_name: null,
+          last_name,
+          manage_data_codes: demoDataCodes(true),
+        };
+        return event.clone({ body: { ...session, user } });
+      }),
+    );
+  }
+  if (path === '/admin-auth/logout') {
+    const session = readIvaoSession();
+    return session
+      ? ask('logout', new HttpHeaders({ 'X-Demo-Session': session }))
+      : of(new HttpResponse({ status: 200, body: { success: true } }));
+  }
+  return null;
+}
+
 function demoAccountResponse(method: string, path: string, body: unknown): Observable<HttpEvent<unknown>> | null {
   const ok = (payload: unknown) => of(new HttpResponse({ status: 200, body: payload }));
   const unauthorized = () =>
@@ -831,7 +905,7 @@ function demoAccountResponse(method: string, path: string, body: unknown): Obser
   const signIn = (loginVid: unknown) => {
     const now = Date.now();
     return ok({
-      token: 'demo-session',
+      token: DEMO_TOKEN,
       expires_at: new Date(now + DEMO_SESSION_HOURS * 3600 * 1000).toISOString(),
       server_time: new Date(now).toISOString(),
       user: demoUser(typeof loginVid === 'string' && loginVid.trim() ? loginVid.trim() : DEMO_VID),
@@ -842,7 +916,7 @@ function demoAccountResponse(method: string, path: string, body: unknown): Obser
     return signIn(new URLSearchParams(typeof body === 'string' ? body : '').get('login_vid'));
   }
 
-  // The real site leaves for IVAO's log-in page here; the demo goes straight to the page IVAO would come back to.
+  // Only while the Worker is not connected: straight to the page IVAO would come back to, as the dummy user.
   if (method === 'POST' && path === '/admin-auth/ivao/start') {
     const { redirect_uri: redirectUri } = body as { redirect_uri: string };
     const state = crypto.randomUUID();
@@ -855,7 +929,10 @@ function demoAccountResponse(method: string, path: string, body: unknown): Obser
 
   if (method === 'GET' && path === '/admin-auth/session') {
     const user = readDemoSessionUser();
-    return user ? ok({ valid: true, user }) : unauthorized();
+    // Set again each time: a session of before the IVAO log-in may still have more access.
+    return user
+      ? ok({ valid: true, user: { ...user, manage_data_codes: demoDataCodes(readIvaoSession() !== null) } })
+      : unauthorized();
   }
 
   if (method === 'PUT' && path === '/admin-auth/profile') {
@@ -1038,9 +1115,19 @@ function sampleSessions(fromDate: string | null, toDate: string | null) {
   return { sessions, updated_at: new Date(now).toISOString(), from_date: fromDate, to_date: toDate };
 }
 
+function workerHeaders(): HttpHeaders {
+  const session = readIvaoSession();
+  return session ? new HttpHeaders({ 'X-Demo-Session': session }) : new HttpHeaders();
+}
+
 export const demoDataInterceptor: HttpInterceptorFn = (req, next) => {
   const apiBase = environment.apiUrl.replace(/\/$/, '');
   const path = req.url.startsWith(apiBase) ? req.url.slice(apiBase.length).split('?')[0] : null;
+
+  const ivaoLogin = path === null ? null : ivaoLoginResponse(req, next, path);
+  if (ivaoLogin !== null) {
+    return ivaoLogin;
+  }
 
   const account = path === null ? null : demoAccountResponse(req.method, path, req.body);
   if (account !== null) {
@@ -1053,8 +1140,8 @@ export const demoDataInterceptor: HttpInterceptorFn = (req, next) => {
     if (user === null) {
       return throwError(() => new HttpErrorResponse({ status: 401, error: { message: 'Please log in again.' } }));
     }
-    // The Worker decides which VIDs may send to Discord.
-    const headers = new HttpHeaders({ 'X-Demo-Vid': String(user['login_vid'] ?? '') });
+    // The Worker decides which VIDs, confirmed by IVAO, may send to Discord.
+    const headers = workerHeaders();
     const action = path.slice(ATC_BOOKINGS_PATH.length);
     return ATC_LOOKUP_WORKER_URL === ''
       ? sampleBookingsResponse(req.method, action, new URLSearchParams(req.params.toString()))
@@ -1075,7 +1162,7 @@ export const demoDataInterceptor: HttpInterceptorFn = (req, next) => {
             body: sampleSessions(req.params.get('from_date'), req.params.get('to_date')),
           }),
         )
-      : next(req.clone({ url: `${ATC_LOOKUP_WORKER_URL}/atc-sessions`, headers: new HttpHeaders() }));
+      : next(req.clone({ url: `${ATC_LOOKUP_WORKER_URL}/atc-sessions`, headers: workerHeaders() }));
   }
 
   if (req.method === 'POST' && path === '/atc-lookup') {
@@ -1085,28 +1172,20 @@ export const demoDataInterceptor: HttpInterceptorFn = (req, next) => {
         filter((event): event is HttpResponse<unknown> => event instanceof HttpResponse),
       );
     if (ATC_LOOKUP_WORKER_URL !== '') {
-      const ask = (batch: string[]) =>
-        next(req.clone({ url: ATC_LOOKUP_WORKER_URL, body: { vids: batch }, headers: new HttpHeaders() })).pipe(
+      const batches = Array.from({ length: Math.ceil(vids.length / LOOKUP_BATCH_SIZE) }, (_, i) =>
+        next(
+          req.clone({
+            url: ATC_LOOKUP_WORKER_URL,
+            body: { vids: vids.slice(i * LOOKUP_BATCH_SIZE, (i + 1) * LOOKUP_BATCH_SIZE) },
+            headers: workerHeaders(),
+          }),
+        ).pipe(
           filter((event): event is HttpResponse<unknown> => event instanceof HttpResponse),
           map((event) => (event.body as { rows: AtcLookupResult[] }).rows),
-        );
-      return get(ATC_LOOKUP_FILE).pipe(
-        switchMap((samples) => {
-          const sampleVids = new Set((samples.body as DemoLookup[]).map((record) => record.vid));
-          const real = vids.filter((vid) => !sampleVids.has(vid));
-          const batches = Array.from({ length: Math.ceil(real.length / LOOKUP_BATCH_SIZE) }, (_, i) =>
-            ask(real.slice(i * LOOKUP_BATCH_SIZE, (i + 1) * LOOKUP_BATCH_SIZE)),
-          );
-          return (batches.length > 0 ? forkJoin(batches) : of([])).pipe(
-            map((answers) => {
-              const samplesAsked = vids.filter((vid) => sampleVids.has(vid));
-              const sampleRows = buildAtcLookup(samples.body, NO_FEED, samplesAsked).rows;
-              const found = new Map([...answers.flat(), ...sampleRows].map((row) => [row.vid, row]));
-              const rows = vids.flatMap((vid) => found.get(vid) ?? []);
-              return new HttpResponse({ status: 200, body: { rows } });
-            }),
-          );
-        }),
+        ),
+      );
+      return forkJoin(batches).pipe(
+        map((answers) => new HttpResponse({ status: 200, body: { rows: answers.flat() } })),
       );
     }
     return forkJoin([get(ATC_LOOKUP_FILE), loadFeed(() => get(IVAO_WHAZZUP_API))]).pipe(

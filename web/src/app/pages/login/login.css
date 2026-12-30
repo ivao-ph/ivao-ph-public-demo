@@ -84,6 +84,18 @@
   cursor: not-allowed;
 }
 
+.login-demo {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--c-line-soft);
+  color: var(--c-slate-600);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
 .login-hint {
   margin: 0;
   color: var(--c-slate-500);

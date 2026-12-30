@@ -510,7 +510,6 @@ export class AdminAuthService {
       '/live-traffic',
       '/contacts',
       '/privacy-policy',
-      '/atc-session-lookup',
       '/todo-list',
       '/upload-file',
       '/login',

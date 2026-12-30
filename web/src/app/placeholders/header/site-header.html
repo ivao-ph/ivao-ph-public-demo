@@ -40,13 +40,6 @@
       >
       <a routerLink="/pilots-lounge" routerLinkActive="site-nav__link--active" class="site-nav__link">Pilot's Lounge</a>
       <a routerLink="/atc-lounge" routerLinkActive="site-nav__link--active" class="site-nav__link">ATC Lounge</a>
-      <a
-        *ngIf="!userLabel"
-        routerLink="/atc-session-lookup"
-        routerLinkActive="site-nav__link--active"
-        class="site-nav__link"
-        >ATC Session Lookup</a
-      >
       <a routerLink="/sceneries" routerLinkActive="site-nav__link--active" class="site-nav__link">Sceneries</a>
       <a routerLink="/documents" routerLinkActive="site-nav__link--active" class="site-nav__link">Documents</a>
       <a routerLink="/live-traffic" routerLinkActive="site-nav__link--active" class="site-nav__link">Live Traffic</a>
@@ -123,13 +116,6 @@
           >
           <a routerLink="/atc-lounge" routerLinkActive="site-dropdown__item--active" class="site-dropdown__item"
             >ATC Lounge</a
-          >
-          <a
-            *ngIf="!userLabel"
-            routerLink="/atc-session-lookup"
-            routerLinkActive="site-dropdown__item--active"
-            class="site-dropdown__item"
-            >ATC Session Lookup</a
           >
           <a routerLink="/sceneries" routerLinkActive="site-dropdown__item--active" class="site-dropdown__item"
             >Sceneries</a

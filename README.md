@@ -9,15 +9,15 @@ In the repository, open Settings > Pages and set Source to "GitHub Actions". The
 
 ## Profile Settings
 
-Open Log In and enter any VID: the demo signs you in as a dummy user (IVAO's log-in page is skipped, no backend is involved), and Profile Settings appears in the user menu. Changes are kept in your browser only.
+The Log In page has two ways in. **Log in with IVAO** is the real log-in, on IVAO's own page; a small Cloudflare Worker keeps it (encrypted, for at most 12 hours) and this site never sees the password. **Try the Demo** signs you in as a made-up user, without an IVAO account. Both have Profile Settings in the user menu; changes there are kept in your browser only.
 
 ## ATC Bookings
 
-After Log In, open Data Management > ATC Bookings. A small Cloudflare Worker reads the Philippine bookings from IVAO and posts them to Discord, by button (once every 10 minutes for all visitors together) or every day at chosen times (up to 4, shared by all visitors). While that Worker is not connected, the page shows made-up bookings and cannot send.
+After Log In, open Data Management > ATC Bookings. The Worker reads the Philippine bookings from IVAO and posts them to Discord, for authorized VIDs that are logged in with IVAO, by button (once every 10 minutes for all visitors together) or every day at chosen times (up to 4, shared by all visitors). While that Worker is not connected, the page shows made-up bookings and cannot send.
 
 ## ATC Session Lookup
 
-Open to everyone in the demo, without logging in. The same Cloudflare Worker reads the online sessions at the Philippine ATC positions, past and present, and the last ATC session of a VID from IVAO. The VID lookup has no names there; its sample VIDs (such as 100100, 100211 and 200447) show made-up details. While that Worker is not connected, the sessions are made up.
+Only for visitors who are logged in with IVAO. The Worker reads the online sessions at the Philippine ATC positions, past and present, and the last ATC session of a VID from IVAO, in the name of who is logged in: IVAO decides which names that person sees. While that Worker is not connected, the sessions are made up.
 
 ## Run locally
 
