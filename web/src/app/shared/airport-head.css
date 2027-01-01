@@ -47,7 +47,7 @@
   outline-offset: -3px;
 }
 
-/* The same width for any count, also for none, so the tabs after it stay in place. */
+/* The same width for any count; without one, the tab has no space for it. */
 .airport-tabs__count {
   display: inline-block;
   min-width: 2.2rem;
@@ -58,10 +58,6 @@
   color: var(--c-badge-ink);
   font-size: 0.75rem;
   text-align: center;
-}
-
-.airport-tabs__count--none {
-  visibility: hidden;
 }
 
 .airport-notice {

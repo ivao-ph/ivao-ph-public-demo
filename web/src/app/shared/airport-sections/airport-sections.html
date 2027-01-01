@@ -11,10 +11,8 @@
         (click)="openView(item)"
       >
         {{ labels[item] }}
-        @if (item === 'notams') {
-          <span class="airport-tabs__count" [class.airport-tabs__count--none]="notamCount() === 0">{{
-            notamCount()
-          }}</span>
+        @if (item === 'notams' && notamCount() > 0) {
+          <span class="airport-tabs__count">{{ notamCount() }}</span>
         }
       </button>
     }

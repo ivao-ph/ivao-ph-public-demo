@@ -12,7 +12,16 @@
   </div>
 </div>
 
-<a class="pass__tear" [attr.href]="homeHref" (click)="tearOff($event)" aria-label="IVAO Philippines home" title="Home">
+<a
+  class="pass__tear"
+  [class.pass__tear--locked]="locked"
+  [attr.href]="locked ? null : homeHref"
+  [attr.role]="locked ? 'link' : null"
+  [attr.aria-disabled]="locked || null"
+  (click)="onStripClick($event)"
+  aria-label="IVAO Philippines home"
+  [attr.title]="locked ? null : 'Home'"
+>
   <svg class="pass__barcode" [attr.viewBox]="homeBarcode.viewBox" preserveAspectRatio="none" aria-hidden="true">
     <path [attr.d]="homeBarcode.path" />
   </svg>

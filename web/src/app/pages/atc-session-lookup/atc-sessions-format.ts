@@ -1,4 +1,5 @@
 import { AtcLookupResult } from '../../shared/atc-lookup-format';
+import { SortState, SortValue, ratingRank, sortRows } from '../../shared/table-sort';
 import {
   durationText,
   fullDate,
@@ -56,7 +57,28 @@ export interface AtcSessionRow {
   /** Shown for a VID lookup only. */
   readonly memberSince: string;
   readonly listedSince: string;
+  /** What the dates and the duration are sorted by, as their texts do not sort; null without a value. */
+  readonly startedAt: number | null;
+  readonly milliseconds: number | null;
+  readonly memberSinceAt: number | null;
+  readonly listedSinceAt: number | null;
 }
+
+/** The headings of the table, which are also what it is sorted by. */
+export type SessionColumn =
+  | 'Status'
+  | 'Position'
+  | 'Frequency'
+  | 'Controller'
+  | 'VID'
+  | 'Rating'
+  | 'Division'
+  | 'Date and Time (Zulu)'
+  | 'Date and Time (PHT)'
+  | 'Sessions'
+  | 'Duration'
+  | 'IVAO Member Since'
+  | 'PH List Since';
 
 const NO_VALUE = '-';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -119,6 +141,8 @@ function spanText(start: Date, end: Date | null, time: (date: Date) => string): 
 
 const dayText = (moment: string | null | undefined): string => (moment ? fullDate(new Date(moment)) : NO_VALUE);
 
+const dayValue = (moment: string | null | undefined): number | null => (moment ? Date.parse(moment) : null);
+
 /** The name of somebody who was looked up; a nickname is marked as one. */
 const memberName = (member: AtcLookupResult): string | null =>
   member.name && member.nameSource === 'nickname' ? `${member.name} (nickname)` : member.name;
@@ -149,6 +173,10 @@ export function toRowsWithoutSession(
       duration: NO_VALUE,
       memberSince: dayText(member.ivaoMemberSince),
       listedSince: dayText(member.listedSince),
+      startedAt: null,
+      milliseconds: null,
+      memberSinceAt: dayValue(member.ivaoMemberSince),
+      listedSinceAt: dayValue(member.listedSince),
     }));
 }
 
@@ -170,7 +198,50 @@ export function toSessionRow(group: AtcSessionGroup, is12h: boolean, member?: At
     duration: lengthText(group.milliseconds),
     memberSince: dayText(member?.ivaoMemberSince),
     listedSince: dayText(member?.listedSince),
+    startedAt: start,
+    milliseconds: group.milliseconds,
+    memberSinceAt: dayValue(member?.ivaoMemberSince),
+    listedSinceAt: dayValue(member?.listedSince),
   };
+}
+
+function sortValue(row: AtcSessionRow, column: SessionColumn): SortValue {
+  const text = (value: string) => (value === NO_VALUE ? null : value);
+  switch (column) {
+    case 'Status':
+      return row.status === 'None' ? null : row.status;
+    case 'Position':
+      return text(row.position);
+    case 'Frequency':
+      return text(row.frequency);
+    case 'Controller':
+      return text(row.controller);
+    case 'VID':
+      return text(row.vid);
+    case 'Rating':
+      return ratingRank(row.rating);
+    case 'Division':
+      return text(row.division);
+    case 'Date and Time (Zulu)':
+    case 'Date and Time (PHT)':
+      return row.startedAt;
+    case 'Sessions':
+      return Number(row.sessions);
+    case 'Duration':
+      return row.milliseconds;
+    case 'IVAO Member Since':
+      return row.memberSinceAt;
+    case 'PH List Since':
+      return row.listedSinceAt;
+  }
+}
+
+/** The rows in the order picked with the headings; without one they stay as they are, the newest session first. */
+export function sortSessionRows(
+  rows: readonly AtcSessionRow[],
+  sort: SortState<SessionColumn> | null,
+): AtcSessionRow[] {
+  return sort ? sortRows(rows, (row) => sortValue(row, sort.column), sort.direction) : [...rows];
 }
 
 /** "59 sessions, 72 h 44 min in total, 5 controllers" */
@@ -197,7 +268,7 @@ export function periodText(fromDate: string | null, toDate: string | null, isLoo
  * The headings of the table and of the exported files. Only the simplified view has the number of sessions, and only a VID
  * lookup the membership dates.
  */
-export function sessionHeaders(isSimplified: boolean, isLookup = false): string[] {
+export function sessionHeaders(isSimplified: boolean, isLookup = false): SessionColumn[] {
   return [
     'Status',
     'Position',
@@ -208,9 +279,9 @@ export function sessionHeaders(isSimplified: boolean, isLookup = false): string[
     'Division',
     'Date and Time (Zulu)',
     'Date and Time (PHT)',
-    ...(isSimplified ? ['Sessions'] : []),
+    ...(isSimplified ? (['Sessions'] as const) : []),
     'Duration',
-    ...(isLookup ? ['IVAO Member Since', 'PH List Since'] : []),
+    ...(isLookup ? (['IVAO Member Since', 'PH List Since'] as const) : []),
   ];
 }
 

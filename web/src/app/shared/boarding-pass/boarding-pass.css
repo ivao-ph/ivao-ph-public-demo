@@ -102,9 +102,13 @@
   }
 }
 
-.pass__tear:hover,
+.pass__tear:not(.pass__tear--locked):hover,
 .pass__tear:focus-visible {
   background: var(--c-tint-2);
+}
+
+.pass__tear--locked {
+  cursor: default;
 }
 
 /* Drawn inside the strip: the mask would hide an outline around it. */

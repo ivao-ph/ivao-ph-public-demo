@@ -59,6 +59,7 @@
   --c-banner-photo-link: #1d4ed8;
   /* The banner photo (a night version in the dark theme) and the blue fade behind its title */
   --banner-photo: url('../../../public/images/banner-ivao-ph.webp');
+  --banner-photo-phone: url('../../../public/images/banner-ivao-ph-phone.webp');
   --c-banner-photo-dim: linear-gradient(90deg, rgb(5 28 80 / 78%) 0%, rgb(5 28 80 / 50%) 32%, transparent 58%);
 
   /* Philippine flag colors: the accent stripe of the site header and footer, and the artwork palette of the banner */
@@ -183,6 +184,7 @@ html[data-theme='dark'] {
   --c-banner-text: #cbd5e1;
   /* The night photo of the banner. The dim is a fade from the surface color on the left. */
   --banner-photo: url('../../../public/images/banner-ivao-ph-night.webp');
+  --banner-photo-phone: url('../../../public/images/banner-ivao-ph-phone-night.webp');
   --c-banner-photo-dim: linear-gradient(
     90deg,
     var(--c-surface) 0%,

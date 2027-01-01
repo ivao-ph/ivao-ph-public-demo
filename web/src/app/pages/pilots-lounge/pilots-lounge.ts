@@ -25,7 +25,7 @@ export class PilotsLoungeComponent {
   private readonly title = inject(Title);
   readonly simbrief = inject(SimbriefService);
 
-  readonly views: readonly AirportView[] = ['sceneries', 'charts', 'weather', 'notams', 'airport'];
+  readonly views: readonly AirportView[] = ['sceneries', 'charts', 'airport', 'weather', 'notams'];
 
   /** The Pilot ID / username field of "File a flight plan in IVAO" stays hidden until that button is clicked. */
   readonly ivaoFormOpen = signal(false);

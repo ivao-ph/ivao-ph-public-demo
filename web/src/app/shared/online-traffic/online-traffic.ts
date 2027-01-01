@@ -9,9 +9,9 @@ import {
   OnlineTrafficService,
   PILOT_COLUMNS,
   PilotColumn,
-  SortState,
 } from '../../services/online-traffic.service';
 import { controllersOf, pilotsOf } from './online-filter';
+import { ariaSort, sortIndicator } from '../table-sort';
 import { formatAltitudeFt, formatOnlineTime } from '../traffic-format';
 
 /**
@@ -45,6 +45,8 @@ export class OnlineTrafficComponent {
   readonly atcSort = this.traffic.atcSort;
   readonly atcColumns = ATC_COLUMNS;
   readonly formatOnlineTime = formatOnlineTime;
+  readonly sortIndicator = sortIndicator;
+  readonly ariaSort = ariaSort;
 
   constructor() {
     const release = this.traffic.acquire();
@@ -57,16 +59,6 @@ export class OnlineTrafficComponent {
 
   toggleSortAtc(column: AtcColumn): void {
     this.traffic.toggleSortAtc(column);
-  }
-
-  /** "↑" or "↓" on the sorted column, nothing on the others. */
-  sortIndicator(sort: SortState<string> | null, column: string): string {
-    return sort?.column === column ? (sort.direction === 'asc' ? '↑' : '↓') : '';
-  }
-
-  /** The aria-sort value of a column header. */
-  ariaSort(sort: SortState<string> | null, column: string): 'ascending' | 'descending' | 'none' {
-    return sort?.column === column ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none';
   }
 
   /** "FL340" from the transition altitude up, "2,500 ft" below it and "On ground" while parked or taxiing. */

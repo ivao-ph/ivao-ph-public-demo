@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { environment } from '../../environments/environment';
 import { buildSubmitErrorMessage } from '../shared/submit-error-utils';
+import { SortState, SortValue, nextSort, ratingRank, sortRows } from '../shared/table-sort';
 import { AdminAuthService } from './admin-auth.service';
 
 /** One online pilot flying to or from the Philippines, as returned by GET /api/pilots/online. */
@@ -60,14 +61,6 @@ interface OnlineAtcResponse {
   readonly groups: readonly OnlineAtcGroup[];
 }
 
-export type SortDirection = 'asc' | 'desc';
-
-/** The column an online table is sorted by; null keeps the order the server sends. */
-export interface SortState<K extends string> {
-  readonly column: K;
-  readonly direction: SortDirection;
-}
-
 export type PilotColumn = 'callsign' | 'name' | 'aircraft' | 'departure' | 'arrival' | 'altitude';
 export type AtcColumn = 'callsign' | 'name' | 'position' | 'frequency' | 'rating' | 'online';
 
@@ -93,38 +86,6 @@ export const ATC_COLUMNS: readonly SortableColumn<AtcColumn>[] = [
   { key: 'rating', label: 'Rating' },
   { key: 'online', label: 'Online' },
 ];
-
-/** Controller ratings from the lowest to the highest, so the Rating column sorts by rank and not alphabetically. */
-const RATING_RANK: readonly string[] = ['OBS', 'AS1', 'AS2', 'AS3', 'ADC', 'APC', 'ACC', 'SEC', 'SAI', 'CAI', 'STAFF'];
-
-/** Text or number to sort by; null (or an empty text) means "no value" and always lands at the bottom. */
-type SortValue = string | number | null;
-
-/** Sorts a copy of the rows by one column; rows without a value stay at the bottom in both directions. */
-function sortRows<T>(rows: readonly T[], valueOf: (row: T) => SortValue, direction: SortDirection): T[] {
-  const sign = direction === 'asc' ? 1 : -1;
-  return [...rows].sort((a, b) => {
-    const left = valueOf(a);
-    const right = valueOf(b);
-    const leftEmpty = left === null || left === '';
-    const rightEmpty = right === null || right === '';
-    if (leftEmpty || rightEmpty) {
-      return leftEmpty === rightEmpty ? 0 : leftEmpty ? 1 : -1;
-    }
-    if (typeof left === 'number' && typeof right === 'number') {
-      return sign * (left - right);
-    }
-    return sign * String(left).localeCompare(String(right), 'en', { numeric: true, sensitivity: 'base' });
-  });
-}
-
-/** Click order of a header: ascending, then descending, then back to the default order. */
-function nextSort<K extends string>(current: SortState<K> | null, column: K): SortState<K> | null {
-  if (current?.column !== column) {
-    return { column, direction: 'asc' };
-  }
-  return current.direction === 'asc' ? { column, direction: 'desc' } : null;
-}
 
 function pilotValue(pilot: OnlinePilot, column: PilotColumn): SortValue {
   switch (column) {
@@ -154,10 +115,8 @@ function atcValue(atc: OnlineAtc, column: AtcColumn): SortValue {
       return atc.position;
     case 'frequency':
       return atc.frequency;
-    case 'rating': {
-      const rank = RATING_RANK.indexOf(atc.rating);
-      return rank === -1 ? null : rank;
-    }
+    case 'rating':
+      return ratingRank(atc.rating);
     case 'online':
       return atc.onlineSeconds;
   }

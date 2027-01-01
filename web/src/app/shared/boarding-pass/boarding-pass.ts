@@ -1,12 +1,12 @@
 import { CommonModule, Location } from '@angular/common';
-import { Component, HostBinding, inject, Input, OnDestroy, OnInit } from '@angular/core';
+import { Component, HostBinding, inject, Input, OnDestroy, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { code128 } from '../code128';
 import { CutEffect, cutEffects } from './boarding-pass-cut';
 import { cardTitles } from './boarding-pass-title';
 
-/** How long after a click Home opens, so the strip is seen tearing off first. */
+/** How long after the cut the next page opens, so the strip is seen tearing off first. */
 const TEAR_DELAY_MS = 250;
 
 /**
@@ -19,6 +19,7 @@ const TEAR_DELAY_MS = 250;
   imports: [CommonModule],
   templateUrl: './boarding-pass.html',
   styleUrl: './boarding-pass.css',
+  host: { '[attr.data-cut]': 'cut()' },
 })
 export class BoardingPassComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
@@ -35,13 +36,15 @@ export class BoardingPassComponent implements OnInit, OnDestroy {
   @Input() @HostBinding('class.pass--one-line') oneLineSubtitle = false;
   /** Deal the next header title (the Log In page); without it the card keeps the title on show. */
   @Input() newTitle = false;
+  /** While a log-in is being checked, the strip is no link; the page cuts it off itself with `tearOff`. */
+  @Input() locked = false;
 
   cardTitle = '';
   /** The barcode of the public demo's address, so it is the same wherever the demo is opened. */
   readonly homeBarcode = code128('https://ivao-ph.github.io/ivao-ph-public-demo/');
   readonly homeHref = inject(Location).prepareExternalUrl('/home');
   /** How the strip was cut off the card; null while the card is whole. */
-  @HostBinding('attr.data-cut') cut: CutEffect | null = null;
+  readonly cut = signal<CutEffect | null>(null);
 
   ngOnInit(): void {
     this.cardTitle = this.newTitle ? cardTitles.next() : cardTitles.current();
@@ -52,18 +55,23 @@ export class BoardingPassComponent implements OnInit, OnDestroy {
     clearTimeout(this.tearTimer);
   }
 
-  /** Cuts the strip off in one of its ways, then opens Home. With reduced motion, Home opens at once. */
-  tearOff(event: MouseEvent): void {
+  onStripClick(event: MouseEvent): void {
+    if (this.locked) return;
     // A click that asks for a new tab, a new window or a download is left to the browser.
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (this.cut) return;
+    this.tearOff(() => void this.router.navigateByUrl('/home'));
+  }
+
+  /** Cuts the strip off in one of its ways, then opens the next page. With reduced motion, it opens at once. */
+  tearOff(openNext: () => void): void {
+    if (this.cut()) return;
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      void this.router.navigateByUrl('/home');
+      openNext();
       return;
     }
-    this.cut = cutEffects.next();
-    this.tearTimer = setTimeout(() => void this.router.navigateByUrl('/home'), TEAR_DELAY_MS);
+    this.cut.set(cutEffects.next());
+    this.tearTimer = setTimeout(openNext, TEAR_DELAY_MS);
   }
 }

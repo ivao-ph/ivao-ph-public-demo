@@ -164,8 +164,20 @@
   text-align: right;
 }
 
+/* With room for the sort arrow, so the columns do not move when it appears. */
+.sessions-number .sort-header-button {
+  min-width: 5rem;
+  justify-content: flex-end;
+}
+
 /* A little narrower than usual, so the 11 columns of the simplified view fit. */
 .sessions-table th,
 .sessions-table td {
   padding-inline: 0.55rem;
+}
+
+/* The resize mark would touch the sort arrow in these narrow headings; the line at the edge still shows on hover. */
+.sessions-table th.sessions-number::after,
+.sessions-table th:not([aria-sort='none'])::after {
+  content: none;
 }

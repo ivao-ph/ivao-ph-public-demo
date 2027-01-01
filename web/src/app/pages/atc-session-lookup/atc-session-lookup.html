@@ -184,7 +184,15 @@
               <thead>
                 <tr>
                   @for (header of headers(); track header) {
-                    <th [class.sessions-number]="header === 'Sessions' || header === 'Duration'">{{ header }}</th>
+                    <th
+                      [class.sessions-number]="header === 'Sessions' || header === 'Duration'"
+                      [attr.aria-sort]="ariaSort(sort(), header)"
+                    >
+                      <button type="button" class="sort-header-button" (click)="toggleSort(header)">
+                        {{ header }}
+                        {{ sortIndicator(sort(), header) }}
+                      </button>
+                    </th>
                   }
                 </tr>
               </thead>

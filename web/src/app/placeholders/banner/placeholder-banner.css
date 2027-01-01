@@ -107,8 +107,9 @@
     min-height: 100px;
     padding: 0.5rem 1rem;
     margin-bottom: 1rem;
-    /* The islands only: the aircraft does not fit beside the title. */
-    background-position: 69% center;
+    /* A crop of the same photo with a smaller aircraft, so that it fits beside the title. */
+    background-image: var(--banner-photo-phone);
+    background-position: right center;
   }
 
   .banner-content {

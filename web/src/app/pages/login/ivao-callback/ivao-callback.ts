@@ -1,6 +1,6 @@
 import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { timeout } from 'rxjs';
@@ -41,6 +41,8 @@ export class IvaoCallbackComponent {
   private readonly authService = inject(AdminAuthService);
   private readonly router = inject(Router);
   private readonly pending = this.authService.takePendingIvaoLogin();
+
+  private readonly pass = viewChild.required(BoardingPassComponent);
 
   readonly failure = signal<LoginFailure | null>(null);
   /** Somebody already signed in (with the password, or before) stays so when this log-in fails. */
@@ -93,7 +95,8 @@ export class IvaoCallbackComponent {
       .completeIvaoLogin(code, pending)
       .pipe(timeout(LOGIN_TIMEOUT_MS))
       .subscribe({
-        next: () => void this.router.navigateByUrl(pending.returnPath, { replaceUrl: true }),
+        // Signed in: the ticket's strip is torn off, then the page opens.
+        next: () => this.pass().tearOff(() => void this.router.navigateByUrl(pending.returnPath, { replaceUrl: true })),
         error: (error: unknown) => this.failure.set(this.toFailure(error)),
       });
   }

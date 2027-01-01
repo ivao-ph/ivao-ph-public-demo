@@ -11,14 +11,17 @@ import { injectCurrentPage } from '../../shared/page-titles';
 import { PopupMessageComponent } from '../../shared/popup/popup-message';
 import { buildSubmitErrorMessage } from '../../shared/submit-error-utils';
 import { TablePagination, TablePaginationComponent } from '../../shared/table-pagination/table-pagination';
+import { SortState, ariaSort, nextSort, sortIndicator } from '../../shared/table-sort';
 import { TemplateImportExportService } from '../../shared/template-import-export.service';
 import { phtClock, readClockChoice, saveClockChoice } from '../data-management/atc-bookings/atc-bookings-format';
 import {
   AtcSessionsResponse,
+  SessionColumn,
   matchesSearch,
   periodText,
   sessionHeaders,
   simplify,
+  sortSessionRows,
   toGroups,
   toRowsWithoutSession,
   toSessionExportRows,
@@ -67,7 +70,7 @@ export class AtcSessionLookupComponent implements OnInit {
     { id: 'simplified', label: 'Simplified' },
     { id: 'detailed', label: 'Detailed' },
   ];
-  readonly pager = new TablePagination();
+  readonly pager = new TablePagination(10);
   readonly view = signal<SessionsView>('simplified');
   readonly isSimplified = computed(() => this.view() === 'simplified');
   /** Philippine times on a 12-hour clock; Zulu times are always 24-hour. */
@@ -95,13 +98,22 @@ export class AtcSessionLookupComponent implements OnInit {
   });
   readonly isLookup = computed(() => this.vids().length > 0);
   readonly headers = computed(() => sessionHeaders(this.isSimplified(), this.isLookup()));
+  private readonly pickedSort = signal<SortState<SessionColumn> | null>(null);
+  /** The sort picked with the headings; it waits while its column is not in the table. */
+  readonly sort = computed(() => {
+    const sort = this.pickedSort();
+    return sort && this.headers().includes(sort.column) ? sort : null;
+  });
+  readonly sortIndicator = sortIndicator;
+  readonly ariaSort = ariaSort;
   readonly rows = computed(() => {
     const { sessions = [], members = [] } = this.list() ?? {};
     const byVid = new Map(members.map((member) => [member.vid, member]));
-    return [
+    const rows = [
       ...this.groups().map((group) => toSessionRow(group, this.is12h(), byVid.get(group.vid))),
       ...toRowsWithoutSession(members, sessions, this.search().trim()),
     ];
+    return sortSessionRows(rows, this.sort());
   });
   readonly total = computed(() => totalText(this.groups()));
   readonly period = computed(() =>
@@ -178,6 +190,12 @@ export class AtcSessionLookupComponent implements OnInit {
     const next = this.isSimplified() ? 'detailed' : 'simplified';
     this.view.set(next);
     document.getElementById(`tab-${next}`)?.focus();
+  }
+
+  /** Ascending, then descending, then back to the newest session first. */
+  toggleSort(column: SessionColumn): void {
+    this.pickedSort.set(nextSort(this.sort(), column));
+    this.pager.goTo(0);
   }
 
   setClock(is12h: boolean): void {

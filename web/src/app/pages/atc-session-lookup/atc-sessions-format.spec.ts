@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { AtcLookupResult } from '../../shared/atc-lookup-format';
 import {
   AtcSession,
+  SessionColumn,
   matchesSearch,
   periodText,
   simplify,
+  sortSessionRows,
   toGroups,
   toRowsWithoutSession,
   toSessionExportRows,
@@ -123,6 +125,30 @@ describe('ATC sessions table', () => {
     expect(matchesSearch(ana, '100561')).toBe(true);
     expect(matchesSearch(ana, 'gnd')).toBe(false);
     expect(matchesSearch(session(2, UPDATED, null, { name: null }), 'null')).toBe(false);
+  });
+
+  it('sorts by the values behind the texts, with the rows without a value last', () => {
+    const rows = [
+      ...rowsOf([
+        session(3, '2026-12-30T01:00:00.000Z', '2026-12-30T01:45:00.000Z', { rating: 'ADC', vid: '99' }),
+        session(2, '2026-12-09T01:00:00.000Z', '2026-12-09T11:00:00.000Z', { rating: 'AS3', frequency: null }),
+        session(1, '2026-11-30T01:00:00.000Z', '2026-11-30T03:00:00.000Z', { rating: 'SEC', frequency: 99.5 }),
+      ]),
+      ...toRowsWithoutSession(
+        [{ vid: '8', status: 'ok', name: null, nameSource: null, ivaoMemberSince: null, listedSince: null }],
+        [],
+        '',
+      ),
+    ];
+    const ids = (column: SessionColumn, direction: 'asc' | 'desc' = 'asc') =>
+      sortSessionRows(rows, { column, direction }).map(({ id }) => id);
+    expect(sortSessionRows(rows, null)).toEqual(rows);
+    expect(ids('Date and Time (PHT)')).toEqual([1, 2, 3, -1]);
+    expect(ids('Date and Time (Zulu)', 'desc')).toEqual([3, 2, 1, -1]);
+    expect(ids('Duration')).toEqual([3, 1, 2, -1]);
+    expect(ids('Rating')).toEqual([2, 3, 1, -1]);
+    expect(ids('VID')).toEqual([-1, 3, 2, 1]);
+    expect(ids('Frequency')).toEqual([1, 3, 2, -1]);
   });
 
   it('names the period and exports what the table shows', () => {

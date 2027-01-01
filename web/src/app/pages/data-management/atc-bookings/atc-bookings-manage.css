@@ -1,5 +1,14 @@
 /* Data Management > ATC Bookings: its tags and the parts of its two windows. The tabs and tools above the table are in
    styles-atc-tables.css. */
+
+/* The description is long, so the buttons can wrap under it: keep them on the right, in line with Refresh below. */
+@media (min-width: 701px) {
+  .manage-toolbar-actions {
+    margin-right: 0.75rem;
+    margin-left: auto;
+  }
+}
+
 .bookings-tag--upcoming {
   background: var(--c-badge-bg);
   color: var(--c-badge-ink);

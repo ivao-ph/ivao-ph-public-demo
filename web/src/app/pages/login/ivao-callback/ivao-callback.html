@@ -1,5 +1,5 @@
 <app-sky-backdrop>
-  <app-boarding-pass heading="Log In" [subtitle]="subtitle()" [oneLineSubtitle]="true">
+  <app-boarding-pass heading="Log In" [subtitle]="subtitle()" [oneLineSubtitle]="true" [locked]="!failure()">
     @if (failure(); as failure) {
       <div class="login-form login-panel">
         <div class="login-note" [class.login-note--error]="!failure.isNotice" role="alert">
